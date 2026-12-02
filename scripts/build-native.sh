@@ -1,45 +1,80 @@
 #!/usr/bin/env bash
 # Builds the native tools the app executes from nativeLibraryDir (Android W^X: only files there may run):
-#   libproot.so + libproot-loader.so   — proot (Termux fork, GPL-2.0) for the Debian layer   [F-Droid build]
-#   libbusybox.so                      — BusyBox 1.36 (GPL-2.0) for the Play build / fallback
-# Needs: ANDROID_NDK_HOME (r27+), git, make, curl. Output: app/src/main/jniLibs/<abi>/
-# NOTE: written for CI / F-Droid's build server; not run in the session that produced this repo.
+#   libproot.so + libproot-loader.so   proot (Termux fork, GPL-2.0) for the Debian layer
+#   libbusybox.so                      BusyBox (GPL-2.0) for the Play build / fallback
+# Needs: ANDROID_NDK_HOME (r27+), git, make, curl, python3. Output: app/src/main/jniLibs/<abi>/
 set -euo pipefail
 NDK=${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME}
 API=29
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${WORK:-$ROOT/build/native}
+ABIS=${ABIS:-"arm64-v8a armeabi-v7a x86_64"}
 PROOT_REPO=https://github.com/termux/proot.git
 PROOT_REF=${PROOT_REF:-master}          # pin a commit for reproducible builds
 TALLOC_VER=2.4.2
 BUSYBOX_VER=1.36.1
-mkdir -p "$WORK"
 TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
+mkdir -p "$WORK/src"
 
-declare -A TRIPLE=([arm64-v8a]=aarch64-linux-android [armeabi-v7a]=armv7a-linux-androideabi [x86_64]=x86_64-linux-android)
+triple() { case $1 in arm64-v8a) echo aarch64-linux-android;; armeabi-v7a) echo armv7a-linux-androideabi;; x86_64) echo x86_64-linux-android;; esac; }
 
-fetch() { [ -d "$WORK/$2" ] || { curl -fsSL "$1" | tar -xz -C "$WORK"; }; }
-fetch "https://www.samba.org/ftp/talloc/talloc-$TALLOC_VER.tar.gz" "talloc-$TALLOC_VER"
-fetch "https://busybox.net/downloads/busybox-$BUSYBOX_VER.tar.bz2" "busybox-$BUSYBOX_VER" 2>/dev/null || { [ -d "$WORK/busybox-$BUSYBOX_VER" ] || curl -fsSL "https://busybox.net/downloads/busybox-$BUSYBOX_VER.tar.bz2" | tar -xj -C "$WORK"; }
-[ -d "$WORK/proot" ] || git clone --depth 1 -b "$PROOT_REF" "$PROOT_REPO" "$WORK/proot"
+[ -f "$WORK/src/talloc.tgz" ] || curl -fsSL -o "$WORK/src/talloc.tgz" "https://www.samba.org/ftp/talloc/talloc-$TALLOC_VER.tar.gz"
+[ -f "$WORK/src/busybox.tbz" ] || curl -fsSL -o "$WORK/src/busybox.tbz" "https://busybox.net/downloads/busybox-$BUSYBOX_VER.tar.bz2"
+[ -d "$WORK/src/proot" ] || git clone --depth 1 -b "$PROOT_REF" "$PROOT_REPO" "$WORK/src/proot"
 
-for ABI in "${!TRIPLE[@]}"; do
-  T=${TRIPLE[$ABI]}; CC="$TC/bin/${T}${API}-clang"; AR="$TC/bin/llvm-ar"; OUT="$ROOT/app/src/main/jniLibs/$ABI"; mkdir -p "$OUT"
-  PREFIX="$WORK/prefix-$ABI"; mkdir -p "$PREFIX/include" "$PREFIX/lib"
+for ABI in $ABIS; do
+  T=$(triple "$ABI"); CC="$TC/bin/${T}${API}-clang"; AR="$TC/bin/llvm-ar"
+  OUT="$ROOT/app/src/main/jniLibs/$ABI"; P="$WORK/prefix-$ABI"; B="$WORK/build-$ABI"
+  rm -rf "$B" && mkdir -p "$B" "$OUT" "$P/include" "$P/lib"
 
-  # talloc as a static lib (proot's only dependency)
-  ( cd "$WORK/talloc-$TALLOC_VER" && $CC -c -O2 -fPIC -D__STDC_WANT_LIB_EXT1__=1 -DHAVE_CONFIG_H=0 -I. -Ilib/replace talloc.c -o "$PREFIX/talloc.o" \
-      && $AR rcs "$PREFIX/lib/libtalloc.a" "$PREFIX/talloc.o" && cp talloc.h "$PREFIX/include/" )
+  # ---- talloc (static), configured with waf in cross-compile mode (answers as Termux does) ----
+  tar -xzf "$WORK/src/talloc.tgz" -C "$B"
+  ( cd "$B/talloc-$TALLOC_VER"
+    cat > cross-answers.txt <<'ANS'
+Checking uname sysname type: "Linux"
+Checking uname machine type: "dontcare"
+Checking uname release type: "dontcare"
+Checking uname version type: "dontcare"
+Checking simple C program: OK
+building library support: OK
+Checking for large file support: OK
+Checking for -D_FILE_OFFSET_BITS=64: OK
+Checking for WORDS_BIGENDIAN: OK
+Checking for C99 vsnprintf: OK
+Checking for HAVE_SECURE_MKSTEMP: OK
+rpath library support: OK
+-Wl,--version-script support: FAIL
+Checking correct behavior of strtoll: OK
+Checking correct behavior of strptime: OK
+Checking for HAVE_IFACE_GETIFADDRS: OK
+Checking for HAVE_IFACE_IFCONF: OK
+Checking for HAVE_IFACE_IFREQ: OK
+Checking getconf LFS_CFLAGS: OK
+Checking for large file support without additional flags: OK
+Checking for working strptime: OK
+Checking for HAVE_SHARED_MMAP: OK
+Checking for HAVE_MREMAP: OK
+Checking for HAVE_INCOHERENT_MMAP: OK
+Checking getconf large file support flags work: OK
+ANS
+    CC="$CC" AR="$AR" ./configure --prefix="$P" --disable-rpath --disable-python --cross-compile --cross-answers=cross-answers.txt >/dev/null
+    $CC -c -O2 -fPIC -DHAVE_CONFIG_H -Ibin/default -Ilib/replace -I. talloc.c -o talloc.o
+    $AR rcs "$P/lib/libtalloc.a" talloc.o
+    cp talloc.h "$P/include/" )
 
-  # proot + loader
-  make -C "$WORK/proot/src" clean >/dev/null 2>&1 || true
-  make -C "$WORK/proot/src" CC="$CC" LD="$CC" STRIP="$TC/bin/llvm-strip" OBJCOPY="$TC/bin/llvm-objcopy" OBJDUMP="$TC/bin/llvm-objdump" \
-       CFLAGS="-I$PREFIX/include -O2" LDFLAGS="-L$PREFIX/lib -static-libgcc" PROOT_UNBUNDLE_LOADER=. -j"$(nproc)"
-  cp "$WORK/proot/src/proot" "$OUT/libproot.so"
-  cp "$WORK/proot/src/loader/loader" "$OUT/libproot-loader.so" 2>/dev/null || true
+  # ---- proot + loader ----
+  cp -r "$WORK/src/proot" "$B/proot"
+  make -C "$B/proot/src" CC="$CC" LD="$CC" STRIP="$TC/bin/llvm-strip" OBJCOPY="$TC/bin/llvm-objcopy" OBJDUMP="$TC/bin/llvm-objdump" \
+       CFLAGS="-I$P/include -O2 -Wno-error" LDFLAGS="-L$P/lib -ltalloc" PROOT_UNBUNDLE_LOADER=. V=1 -j"$(nproc)" proot
+  cp "$B/proot/src/proot" "$OUT/libproot.so"
+  for l in "$B/proot/src/loader/loader" "$B/proot/src/loader.exe"; do [ -f "$l" ] && cp "$l" "$OUT/libproot-loader.so" && break; done
+  [ -f "$B/proot/src/loader/loader-m32" ] && cp "$B/proot/src/loader/loader-m32" "$OUT/libproot-loader32.so" || true
 
-  # busybox
-  ( cd "$WORK/busybox-$BUSYBOX_VER" && make distclean >/dev/null && make android_ndk_defconfig >/dev/null \
-      && make CROSS_COMPILE="$TC/bin/llvm-" CC="$CC" HOSTCC=gcc -j"$(nproc)" busybox && cp busybox "$OUT/libbusybox.so" )
-  echo "built $ABI → $OUT"
+  # ---- busybox (best effort: the Play build needs it, the F-Droid build works without) ----
+  ( tar -xjf "$WORK/src/busybox.tbz" -C "$B" && cd "$B/busybox-$BUSYBOX_VER" \
+    && make android_ndk_defconfig >/dev/null \
+    && sed -i 's/^CONFIG_CROSS_COMPILER_PREFIX=.*/CONFIG_CROSS_COMPILER_PREFIX=""/' .config \
+    && make CC="$CC" AR="$AR" STRIP="$TC/bin/llvm-strip" HOSTCC=gcc -j"$(nproc)" busybox \
+    && cp busybox "$OUT/libbusybox.so" ) || echo "WARNING: busybox for $ABI failed (continuing)"
+  ls -la "$OUT"
 done
