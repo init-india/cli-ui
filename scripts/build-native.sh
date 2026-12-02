@@ -82,6 +82,7 @@ ANS
     && sed -i -e 's/^CONFIG_CROSS_COMPILER_PREFIX=.*/CONFIG_CROSS_COMPILER_PREFIX=""/' -e 's/^CONFIG_SYSROOT=.*/CONFIG_SYSROOT=""/' \
               -e 's/^CONFIG_EXTRA_CFLAGS=.*/CONFIG_EXTRA_CFLAGS="-Wno-error -Wno-int-conversion -Wno-implicit-function-declaration -Wno-incompatible-pointer-types"/' \
               -e 's/^CONFIG_EXTRA_LDFLAGS=.*/CONFIG_EXTRA_LDFLAGS=""/' -e 's/^CONFIG_EXTRA_LDLIBS=.*/CONFIG_EXTRA_LDLIBS=""/' .config \
+    && for o in TC FEATURE_TC_INGRESS NSENTER UNSHARE MKSWAP SWAPON SWAPOFF IPCS IPCRM HUSH ; do sed -i "s/^CONFIG_$o=y/# CONFIG_$o is not set/" .config; done \
     && make oldconfig </dev/null >/dev/null \
     && make CC="$CC" AR="$AR" STRIP="$TC/bin/llvm-strip" HOSTCC=gcc -j"$(nproc)" busybox \
     && cp busybox "$OUT/libbusybox.so" ) || echo "WARNING: busybox for $ABI failed (continuing)"
