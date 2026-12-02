@@ -66,8 +66,10 @@ ANS
 
   # ---- proot + loader ----
   cp -r "$WORK/src/proot" "$B/proot"
+  # newer NDKs reject implicit declarations: give this extension the header it forgot
+  sed -i '1i #include <string.h>' "$B/proot/src/extension/ashmem_memfd/ashmem_memfd.c" 2>/dev/null || true
   make -C "$B/proot/src" CC="$CC" LD="$CC" STRIP="$TC/bin/llvm-strip" OBJCOPY="$TC/bin/llvm-objcopy" OBJDUMP="$TC/bin/llvm-objdump" \
-       CFLAGS="-I$P/include -O2 -Wno-error -include string.h -Wno-implicit-function-declaration -Wno-deprecated-declarations" LDFLAGS="-L$P/lib -ltalloc" PROOT_UNBUNDLE_LOADER=. V=1 -j"$(nproc)" proot
+       CFLAGS="-I$P/include -O2 -Wno-error -Wno-deprecated-declarations" LDFLAGS="-L$P/lib -ltalloc" PROOT_UNBUNDLE_LOADER=. V=1 -j"$(nproc)" proot
   cp "$B/proot/src/proot" "$OUT/libproot.so"
   for l in "$B/proot/src/loader/loader" "$B/proot/src/loader.exe"; do [ -f "$l" ] && cp "$l" "$OUT/libproot-loader.so" && break; done
   [ -f "$B/proot/src/loader/loader-m32" ] && cp "$B/proot/src/loader/loader-m32" "$OUT/libproot-loader32.so" || true
