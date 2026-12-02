@@ -1,0 +1,30 @@
+# F-Droid build recipe (submit to fdroiddata after the first tagged release).
+Categories:
+  - System
+  - Phone & SMS
+License: GPL-3.0-or-later
+AuthorName: init-india
+SourceCode: https://github.com/init-india/cli-ui
+IssueTracker: https://github.com/init-india/cli-ui/issues
+
+AutoName: cli-ui
+RepoType: git
+Repo: https://github.com/init-india/cli-ui.git
+
+Builds:
+  - versionName: 0.19.0
+    versionCode: 19
+    commit: v0.19.0
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y make git curl
+    gradle:
+      - fdroid
+    prebuild: ANDROID_NDK_HOME=$$NDK$$ ../scripts/build-native.sh
+    ndk: r27c
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.19.0
+CurrentVersionCode: 19

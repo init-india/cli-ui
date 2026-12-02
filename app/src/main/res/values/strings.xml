@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">cli-ui</string>
+    <string name="input_hint">type a command · help</string>
+    <string name="a11y_label">cli-ui keys</string>
+    <string name="a11y_desc">Optional. Lets the terminal lock the screen and press Back / Home / Recents for you (loginctl lock-session, input keyevent). It never reads what other apps show.</string>
+    <string name="nav_channel">Navigation</string>
+    <string name="calls_channel">Calls</string>
+</resources>

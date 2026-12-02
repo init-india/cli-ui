@@ -1,0 +1,21 @@
+#!/bin/sh
+# cliui — run a cli-ui command from Debian (scripts, cron, pipes).
+# Installed as /usr/lib/cliui/bin/cliui with one symlink per command (sms, call, pkg, nmcli …).
+# Talks to the launcher over the abstract unix socket "dev.cliui.bridge" (needs socat).
+name=$(basename "$0")
+if [ "$name" = cliui ]; then
+  [ $# -eq 0 ] && { echo "usage: cliui <command> [args…]   (or call sms, pkg, nmcli … directly)" >&2; exit 2; }
+  name=$1; shift
+fi
+command -v socat >/dev/null 2>&1 || { echo "cliui: socat is missing — apt install socat" >&2; exit 127; }
+args=$(printf '%s\037' "$name" "$@")
+{
+  printf 'CLIUI1\t%s\t%s\n' "$PWD" "$args"
+  [ -t 0 ] || cat
+  printf '\004\n'
+} | socat - ABSTRACT-CONNECT:dev.cliui.bridge 2>/dev/null | awk '
+  BEGIN { code = 1 }
+  /^\004/ { code = substr($0, 2) + 0; next }
+  /^\002/ { print substr($0, 2) > "/dev/stderr"; next }
+  { print; fflush() }
+  END { exit code }'

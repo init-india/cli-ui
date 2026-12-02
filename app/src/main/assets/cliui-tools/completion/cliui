@@ -1,0 +1,6 @@
+# bash completion for cli-ui commands inside Debian: asks the launcher (same Tab logic as the terminal).
+_cliui() {
+  local IFS=$'\n'
+  COMPREPLY=( $(cliui __complete "${COMP_LINE:0:$COMP_POINT}" 2>/dev/null) )
+}
+for c in $(grep -v '^#' /usr/lib/cliui/commands 2>/dev/null || ls /usr/lib/cliui/bin); do complete -F _cliui "$c"; done

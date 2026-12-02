@@ -1,0 +1,1 @@
+Run your whole phone from a Linux-style terminal: calls, SMS, mail, settings, apps

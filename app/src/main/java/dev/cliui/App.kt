@@ -1,0 +1,95 @@
+package dev.cliui
+
+import android.app.Application
+import dev.cliui.apps.AppCommands
+import dev.cliui.core.Builtins
+import dev.cliui.core.Registry
+import dev.cliui.core.Shell
+import dev.cliui.data.Store
+import dev.cliui.data.Vault
+import dev.cliui.linux.Bridge
+import dev.cliui.linux.LinuxLayer
+import dev.cliui.linux.PhoneFs
+import dev.cliui.mail.MailCommands
+import dev.cliui.nav.NavCommands
+import dev.cliui.notify.AlertCommands
+import dev.cliui.phone.PhoneCommands
+import dev.cliui.pkg.PkgCommand
+import dev.cliui.sys.AndroidShellCommands
+import dev.cliui.sys.LinuxSysCommands
+import dev.cliui.sys.SettingsCommands
+import dev.cliui.term.AppFs
+import dev.cliui.term.Hub
+import dev.cliui.ui.UiCommands
+import kotlinx.coroutines.launch
+
+class App : Application() {
+    lateinit var store: Store; private set
+    lateinit var vault: Vault; private set
+    lateinit var fs: AppFs; private set
+    lateinit var registry: Registry; private set
+    lateinit var shell: Shell; private set
+    lateinit var linux: LinuxLayer; private set
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        store = Store(this)
+        vault = Vault(store)
+        fs = AppFs(filesDir)
+        registry = Registry()
+        shell = Shell(registry, Hub, fs)
+        shell.env["USER"] = store.cfg("user"); shell.env["HOSTNAME"] = store.cfg("host")
+        linux = LinuxLayer(this, fs)
+
+        val crontab = "/var/spool/cron/crontabs/${store.cfg("user")}"
+        Builtins.register(registry, shell, Hub, { store.history() }, crontab)
+        UiCommands.register(registry, this)
+        PhoneCommands.register(registry, this)
+        MailCommands.register(registry, this)
+        AlertCommands.register(registry, this)
+        SettingsCommands.register(registry, this)
+        LinuxSysCommands.register(registry, this)
+        AndroidShellCommands.register(registry, this)
+        AppCommands.register(registry, this)
+        PkgCommand.register(registry, this)
+        NavCommands.register(registry, this)
+        linux.register(registry)
+        // used by bash completion inside Debian: cliui __complete "<line>"
+        registry.add(dev.cliui.core.Simple("__complete", "completion helper for the Debian side") { a, c -> dev.cliui.core.Completion(registry, shell).complete(a.joinToString(" ")).forEach { c.out(it) }; 0 })
+
+        // Anything not built in: an app name, a Debian command (runs in the Linux layer), or command-not-found.
+        shell.notFound = { argv, ctx -> AppCommands.launchByName(this, argv, ctx) ?: linux.exec(argv, ctx) }
+        SettingsCommands.mountSys(fs, this)
+
+        PhoneFs.start(this)
+        Bridge.start(this)
+        shell.scope.launch {
+            if (fs.read("~/.bashrc") == null) fs.write("~/.bashrc", DEFAULT_BASHRC, false)
+            shell.source("${fs.home}/.bashrc")
+            Builtins.startCron(shell, crontab)
+        }
+    }
+
+    companion object {
+        lateinit var instance: App; private set
+        const val DEFAULT_BASHRC = """# ~/.bashrc — read every time the launcher starts, like any Linux shell.
+# Add your own aliases and settings here, then: source ~/.bashrc
+
+export EDITOR=nano
+export PAGER=less
+export BROWSER=w3m
+
+alias ll='ls -l'
+alias la='ls -la'
+alias airplane='rfkill block all'
+alias lock='loginctl lock-session'
+alias inbox='mail ls -u'
+alias missed='call ls -m'
+
+# your own, for example:
+# alias m='sms send mom'
+# alias office='nav office &'
+"""
+    }
+}

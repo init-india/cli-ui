@@ -1,0 +1,24 @@
+cli-ui replaces your home screen with a terminal. Day-to-day phone use happens by typing, the Linux way.
+
+<b>Phone</b>
+* Calls: call, ans, rej, end, hold, merge, swap, mute, speaker — a ringing call takes the call window; what you were typing waits
+* SMS: sms ls -u, sms send mom, echo "on my way" | sms send amit, sms rm (fingerprint)
+* Mail (Gmail Primary over IMAP): mail ls -u, mail send amit -s "Hi" (end with . or CTRL+D), reply, search
+* WhatsApp: reply and answer through WhatsApp's own notification — nothing WhatsApp doesn't allow
+
+<b>Linux</b>
+* Debian 13 inside the app (proot, no root): apt, bash, pipes, grep, awk, cron, at
+* Your data as files: tail ~/sms/amit, grep -ri otp ~/sms, cat ~/calls | grep missed
+* Windows are jobs: CTRL+Z, jobs, fg, bg, kill %n, tmux keys
+* Every command has --help and a man page; Tab completes sub-commands, names, places
+
+<b>Settings with real Linux tools</b>
+* nmcli, bluetoothctl, rfkill, brightnessctl, amixer, timedatectl, systemctl, upower, loginctl
+* Android's own: settings, svc, am, pm, cmd, dumpsys, input
+* Honest tiers: what works directly, what needs a one-time grant, what needs the optional helper (Wireless debugging, no root)
+
+<b>Apps</b>
+* pkg search / install / update / upgrade across Debian, F-Droid and Play — command-line versions preferred
+* Apps installed from F-Droid update silently
+
+No ads, no tracking, no account. GPL-3.0.

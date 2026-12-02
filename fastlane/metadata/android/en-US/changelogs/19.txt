@@ -1,0 +1,1 @@
+0.19: real Linux shell — exit codes, & background jobs, cron, ~/.bashrc, Tab completion everywhere, man pages for every command; maps as tools (whereami, geocode, route, nav &); pkg prefers command-line tools; fixed top system bar; quiet alerts.
