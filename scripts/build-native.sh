@@ -79,7 +79,10 @@ ANS
   # ---- busybox (best effort: the Play build needs it, the F-Droid build works without) ----
   ( tar -xjf "$WORK/src/busybox.tbz" -C "$B" && cd "$B/busybox-$BUSYBOX_VER" \
     && make android_ndk_defconfig >/dev/null \
-    && sed -i 's/^CONFIG_CROSS_COMPILER_PREFIX=.*/CONFIG_CROSS_COMPILER_PREFIX=""/' .config \
+    && sed -i -e 's/^CONFIG_CROSS_COMPILER_PREFIX=.*/CONFIG_CROSS_COMPILER_PREFIX=""/' -e 's/^CONFIG_SYSROOT=.*/CONFIG_SYSROOT=""/' \
+              -e 's/^CONFIG_EXTRA_CFLAGS=.*/CONFIG_EXTRA_CFLAGS="-Wno-error -Wno-int-conversion -Wno-implicit-function-declaration -Wno-incompatible-pointer-types"/' \
+              -e 's/^CONFIG_EXTRA_LDFLAGS=.*/CONFIG_EXTRA_LDFLAGS=""/' -e 's/^CONFIG_EXTRA_LDLIBS=.*/CONFIG_EXTRA_LDLIBS=""/' .config \
+    && make oldconfig </dev/null >/dev/null \
     && make CC="$CC" AR="$AR" STRIP="$TC/bin/llvm-strip" HOSTCC=gcc -j"$(nproc)" busybox \
     && cp busybox "$OUT/libbusybox.so" ) || echo "WARNING: busybox for $ABI failed (continuing)"
   ls -la "$OUT"
