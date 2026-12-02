@@ -58,8 +58,10 @@ Checking for HAVE_INCOHERENT_MMAP: OK
 Checking getconf large file support flags work: OK
 ANS
     CC="$CC" AR="$AR" ./configure --prefix="$P" --disable-rpath --disable-python --cross-compile --cross-answers=cross-answers.txt >/dev/null
-    $CC -c -O2 -fPIC -DHAVE_CONFIG_H -Ibin/default -Ilib/replace -I. talloc.c -o talloc.o
-    $AR rcs "$P/lib/libtalloc.a" talloc.o
+    make -j"$(nproc)" >/dev/null                      # waf builds talloc and libreplace with the right flags
+    objs=$(find bin/default -name 'talloc*.o' -o -path '*lib/replace*' -name '*.o' | grep -v -E 'test|testsuite|pytalloc')
+    echo "talloc objects: $objs"
+    $AR rcs "$P/lib/libtalloc.a" $objs
     cp talloc.h "$P/include/" )
 
   # ---- proot + loader ----
