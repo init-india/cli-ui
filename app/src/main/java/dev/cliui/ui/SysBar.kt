@@ -33,7 +33,7 @@ object SysBar {
         }
         val mi = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
         val st = StatFs(Environment.getDataDirectory().path)
-        val bars = "▮".repeat(pct / 25) + "▯".repeat(4 - pct / 25)
+        val bars = "█".repeat(pct / 25) + "░".repeat(4 - pct / 25)
         val line1 = "BATT $pct%${if (chg) "⚡" else ""} $bars  NET $net  RAM ${gb(mi.totalMem - mi.availMem)}/${gb(mi.totalMem)}  ROM ${gb(st.availableBytes)} free"
         val inUse = Privileged.sensorsInUse()
         val alerts = Alerts.symbols()

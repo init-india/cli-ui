@@ -6,7 +6,7 @@ class Completion(private val registry: Registry, private val shell: Shell) {
         val words = Lexer.lex(line).filter { it.op == null }.map { it.text }.toMutableList()
         if (line.endsWith(" ") || words.isEmpty()) words += ""
         val part = words.last()
-        if (words.size == 1) return (registry.names() + shell.aliases.keys).filter { it.startsWith(part) }.sorted()
+        if (words.size == 1) return (registry.names() + shell.aliases.keys).filter { it.startsWith(part) && !it.startsWith("__") && it != "." }.sorted()
         val cmd = registry.find(words[0])
         val own = cmd?.complete(words.drop(1)).orEmpty().filter { it.startsWith(part, ignoreCase = true) }
         if (own.isNotEmpty()) return own

@@ -15,7 +15,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.tukaani.xz.XZInputStream
+import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
+import org.json.JSONObject
 import java.io.File
 import java.net.URL
 import java.security.MessageDigest
@@ -76,22 +77,26 @@ class LinuxLayer(private val app: App, private val fs: AppFs) {
 
     // ---------- install (F-Droid build) ----------
     private val arch get() = when (android.os.Build.SUPPORTED_ABIS.first()) { "arm64-v8a" -> "arm64v8"; "armeabi-v7a" -> "arm32v7"; "x86_64" -> "amd64"; else -> "i386" }
-    private val base get() = "https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/dist-$arch/trixie/slim"
+    /** Debian's official container rootfs (debuerreotype), OCI layout: the layer digest in the manifest is the tarball's SHA-256. */
+    private val base get() = "https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/dist-$arch/trixie/slim/oci/blobs"
 
     suspend fun install(c: Ctx): Int {
         if (!Flavor.LINUX_DOWNLOADS) { setupBusybox(); c.ok("BusyBox tools ready (Google Play build: no apt — the F-Droid build has full Debian)"); return 0 }
         if (installed()) return 0.also { c.ok("Debian is already installed · apt update && apt upgrade keeps it current") }
         if (!c.confirm("download Debian 13 (trixie) for ${arch} from Debian's official rootfs (~30 MB)?")) return 1
         return withContext(Dispatchers.IO) {
-            val want = URL("$base/rootfs.tar.xz.sha256").readText().trim().substringBefore(' ')
-            val tmp = File(app.cacheDir, "rootfs.tar.xz"); val md = MessageDigest.getInstance("SHA-256")
-            c.out("Get:1 $base/rootfs.tar.xz")
-            URL("$base/rootfs.tar.xz").openStream().use { i -> tmp.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n); o.write(b, 0, n) } } }
-            val got = md.digest().joinToString("") { "%02x".format(it) }
-            if (got != want) { tmp.delete(); c.err("checksum mismatch — not installed (expected $want, got $got)"); return@withContext 1 }
+            val want = runCatching { JSONObject(URL("$base/image-manifest.json").readText()).getJSONArray("layers").getJSONObject(0).getString("digest").removePrefix("sha256:") }
+                .getOrElse { c.err("linux-install: can't read the Debian image list (${it.javaClass.simpleName}: ${it.message}) — check the internet connection"); return@withContext 1 }
+            val tmp = File(app.cacheDir, "rootfs.tar.gz"); val md = MessageDigest.getInstance("SHA-256")
+            c.out("Get:1 $base/rootfs.tar.gz")
+            var got = 0L; var shown = 0L
+            runCatching { URL("$base/rootfs.tar.gz").openStream().use { i -> tmp.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n); o.write(b, 0, n); got += n; if (got - shown > 5_000_000) { shown = got; c.out("  ${got / 1_000_000} MB") } } } } }
+                .onFailure { tmp.delete(); c.err("linux-install: download failed (${it.javaClass.simpleName}: ${it.message})"); return@withContext 1 }
+            val sum = md.digest().joinToString("") { "%02x".format(it) }
+            if (sum != want) { tmp.delete(); c.err("checksum mismatch — not installed (expected $want, got $sum)"); return@withContext 1 }
             c.out("Verifying SHA-256... OK\nUnpacking…")
             fs.rootfs.mkdirs()
-            TarArchiveInputStream(XZInputStream(tmp.inputStream().buffered())).use { t ->
+            TarArchiveInputStream(GzipCompressorInputStream(tmp.inputStream().buffered())).use { t ->
                 generateSequence { t.nextEntry }.forEach { e ->
                     val f = File(fs.rootfs, e.name); if (!f.canonicalPath.startsWith(fs.rootfs.canonicalPath)) return@forEach  // no path traversal
                     when {

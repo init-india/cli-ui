@@ -123,6 +123,8 @@ object PkgCommand {
     private fun kind(p: Pkg) = if (p.cli) "[cli]" else if (p.cliMode) "[app · cli mode]" else "[app]"
 
     fun register(r: Registry, app: dev.cliui.App) {
+        r.add(dev.cliui.core.Simple("install", "install an app or tool (same as pkg install)", "install <name|words> [--gui]") { a, c -> c.exec("pkg install " + a.joinToString(" ") { dev.cliui.core.Lexer.quote(it) }) },
+            dev.cliui.core.Simple("uninstall", "remove apps (same as pkg remove)", "uninstall <app…>") { a, c -> c.exec("pkg remove " + a.joinToString(" ") { dev.cliui.core.Lexer.quote(it) }) })
         r.add(object : SubCommand() {
             override val name = "pkg"; override val window = "pkg"
             override val summary = "apps from Debian, F-Droid and Play — command-line versions first"

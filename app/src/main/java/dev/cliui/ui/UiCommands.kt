@@ -34,7 +34,7 @@ object UiCommands {
             Simple("help", "guides; every command also has --help and a man page", "help [topic | all]", window = "help") { a, c ->
                 val q = a.joinToString(" ").lowercase()
                 when {
-                    q == "all" -> r.all().forEach { c.out("${it.name.padEnd(14)} ${it.summary}") }
+                    q == "all" -> r.all().filterNot { it.name.startsWith("__") }.forEach { c.out("${it.name.padEnd(14)} ${it.summary}") }
                     q.isEmpty() -> { c.out("Help topics — type a number or a word:", Tone.ACCENT); Help.TOPICS.forEachIndexed { i, t -> c.out("${(i + 1).toString().padStart(2)}  ${t.first}") }; c.dim("help all · <cmd> --help · man <cmd> · apropos <word>") }
                     q.toIntOrNull() != null -> Help.TOPICS.getOrNull(q.toInt() - 1)?.let { c.out(it.first, Tone.ACCENT); c.out(it.second) }
                     else -> Help.TOPICS.filter { q in (it.first + it.second).lowercase() }.ifEmpty { null }?.forEach { c.out(it.first, Tone.ACCENT); c.out(it.second) } ?: c.err("no help topic matches '$q' — try apropos $q")
