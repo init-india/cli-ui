@@ -73,7 +73,13 @@ class LinuxLayer(private val app: App, private val fs: AppFs) {
         }
         try { p.waitFor() } catch (e: InterruptedException) { p.destroy(); 130 }
     }
-    private fun capture(line: String) = env(ProcessBuilder(command(line))).redirectErrorStream(true).start().let { val o = it.inputStream.bufferedReader().readText(); it.waitFor(); o }
+    internal fun capture(line: String) = env(ProcessBuilder(command(line))).redirectErrorStream(true).start().let { val o = it.inputStream.bufferedReader().readText(); it.waitFor(); o }
+
+    /** Debian packages with a newer version (after apt-get update). name → "old → new". */
+    suspend fun upgradable(): List<Pair<String, String>> = if (!Flavor.LINUX_DOWNLOADS || !installed()) emptyList() else withContext(Dispatchers.IO) {
+        capture("apt list --upgradable 2>/dev/null").lines().mapNotNull { l -> Regex("""^([^/\s]+)/\S+ (\S+) \S+ \[upgradable from: ([^\]]+)]""").find(l)?.destructured?.let { (n, new, old) -> n to "$old → $new" } }
+    }
+    suspend fun refresh(): Boolean = Flavor.LINUX_DOWNLOADS && installed() && withContext(Dispatchers.IO) { env(ProcessBuilder(command("apt-get update -qq"))).redirectErrorStream(true).start().let { it.inputStream.readBytes(); it.waitFor() == 0 } }
 
     // ---------- install (F-Droid build) ----------
     private val arch get() = when (android.os.Build.SUPPORTED_ABIS.first()) { "arm64-v8a" -> "arm64v8"; "armeabi-v7a" -> "arm32v7"; "x86_64" -> "amd64"; else -> "i386" }

@@ -85,7 +85,6 @@ alias la='ls -la'
 alias airplane='rfkill block all'
 alias lock='loginctl lock-session'
 alias inbox='mail ls -u'
-alias missed='call ls -m'
 
 # your own, for example:
 # alias m='sms send mom'

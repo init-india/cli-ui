@@ -123,6 +123,8 @@ object PkgCommand {
     private fun kind(p: Pkg) = if (p.cli) "[cli]" else if (p.cliMode) "[app · cli mode]" else "[app]"
 
     fun register(r: Registry, app: dev.cliui.App) {
+        r.add(dev.cliui.core.Simple("update", "check for updates: phone apps and Linux tools, listed separately", "update — same as pkg update") { _, c -> c.exec("pkg update") },
+            dev.cliui.core.Simple("upgrade", "install updates — you choose: phone apps, Linux tools, or both", "upgrade [apps|linux|all] [-y]") { a, c -> c.exec("pkg upgrade " + a.joinToString(" ")) })
         r.add(dev.cliui.core.Simple("install", "install an app or tool (same as pkg install)", "install <name|words> [--gui]") { a, c -> c.exec("pkg install " + a.joinToString(" ") { dev.cliui.core.Lexer.quote(it) }) },
             dev.cliui.core.Simple("uninstall", "remove apps (same as pkg remove)", "uninstall <app…>") { a, c -> c.exec("pkg remove " + a.joinToString(" ") { dev.cliui.core.Lexer.quote(it) }) })
         r.add(object : SubCommand() {
@@ -132,21 +134,81 @@ object PkgCommand {
   search <words>        built-in · Debian · F-Droid · Play, CLI tools first (★ = what install picks)
   install <name|words>  installs the CLI version when there is one; --gui for the app; --source=debian|fdroid|play; -y
   remove <app…>         uninstall (y/N + fingerprint)
-  update                refresh the signed F-Droid indexes (and apt)
-  list --upgradable     what has updates · list --installed
-  upgrade [-y] [app…]   F-Droid apps update silently; Play apps are updated by Play
+  update                check for updates; shows two groups:
+                          Phone apps   — Android apps on this phone (from F-Droid)
+                          Linux tools  — Debian programs inside cli-ui (wget, vim, …)
+  list --upgradable     both groups · list --installed
+  upgrade               asks which group: [a]pps, [l]inux, [b]oth
+  upgrade apps [name…]  phone apps only        (Play apps: the Play Store updates them)
+  upgrade linux         Linux tools only       (same as apt upgrade)
   show <app>            details"""
             override val subs: Map<String, suspend (List<String>, Ctx) -> Int> = mapOf(
                 "search" to { a, c -> val l = Prefer.search(catalog(app), a.joinToString(" ")); if (l.isEmpty()) 1.also { c.err("no package matches") } else { c.out("Sorting... Done\nFull Text Search... Done"); l.take(30).forEachIndexed { i, p -> c.out("${if (i == 0) "★" else " "} ${p.id}/${p.source.label} ${p.version} ${kind(p)}${if (p.installed) " [installed]" else ""}\n    ${p.summary}", if (p.cli) Tone.OK else Tone.NORMAL) }; 0 } },
                 "install" to { a, c -> install(app, Args(a), c) },
                 "remove" to { a, c -> remove(app, a, c) }, "rm" to { a, c -> remove(app, a, c) }, "uninstall" to { a, c -> remove(app, a, c) },
-                "update" to { _, c -> FDroid.update(c); if (Flavor.LINUX_DOWNLOADS && app.linux.installed()) c.exec("apt-get update -q"); val n = upgradable(app).size; c.out(if (n > 0) "$n apps can be upgraded. Run 'pkg list --upgradable' to see them." else "All apps are up to date."); 0 },
-                "list" to { a, c -> if ("--upgradable" in a) { c.out("Listing... Done"); upgradable(app).forEach { (f, cur) -> c.out("${f.pkg}/f-droid ${f.version} [upgradable from: $cur]") }; 0 } else c.exec("apps") },
-                "upgrade" to { a, c -> val l = upgradable(app).filter { (f, _) -> a.none { !it.startsWith("-") } || f.pkg in a || f.name.lowercase() in a }; if (l.isEmpty()) 0.also { c.out("0 upgraded, 0 newly installed, 0 to remove.") } else if (!Flavor.APK_INSTALLS) { l.forEach { (f, _) -> openFdroid(app, f.pkg) }; 0 } else { if ("-y" !in a && !c.confirm("upgrade ${l.size} apps?")) 1 else { l.forEach { (f, _) -> Installer.install(c, f) }; c.out("${l.size} upgraded. Play apps are kept current by Play."); 0 } } },
+                "update" to { _, c ->
+                    c.out("Checking phone apps (F-Droid)..."); FDroid.update(c)
+                    val linuxOn = Flavor.LINUX_DOWNLOADS && app.linux.installed()
+                    if (linuxOn) { c.out("Checking Linux tools (Debian)..."); if (!app.linux.refresh()) c.err("  could not reach Debian — check the internet connection") }
+                    summary(app, c); 0 },
+                "list" to { a, c -> if ("--upgradable" in a) { listUpgradable(app, c); 0 } else c.exec("apps") },
+                "upgrade" to { a, c -> upgrade(app, a, c) },
                 "show" to { a, c -> FDroid.apps().firstOrNull { it.pkg == a.firstOrNull() || it.name.equals(a.joinToString(" "), true) }?.let { c.out("Package: ${it.pkg}\nVersion: ${it.version}\nRepo: ${it.repo}\nDescription: ${it.summary}"); 0 } ?: 1 },
             )
             override fun complete(args: List<String>) = if (args.size <= 1) subs.keys.toList() + "--help" else emptyList()
         })
+    }
+
+    private suspend fun summary(app: dev.cliui.App, c: Ctx) {
+        val apps = upgradable(app).size; val lx = app.linux.upgradable().size
+        c.out("")
+        c.out("Phone apps   ${if (apps > 0) "$apps can be updated".padEnd(20) + "→ upgrade apps" else "up to date"}", if (apps > 0) Tone.WARN else Tone.OK)
+        c.dim("             (apps from Google Play are updated by the Play Store)")
+        when {
+            !Flavor.LINUX_DOWNLOADS -> c.dim("Linux tools  built in — they update with cli-ui itself")
+            !app.linux.installed() -> c.dim("Linux tools  not installed (linux-install)")
+            else -> c.out("Linux tools  ${if (lx > 0) "$lx can be updated".padEnd(20) + "→ upgrade linux" else "up to date"}", if (lx > 0) Tone.WARN else Tone.OK)
+        }
+        if (apps > 0 || lx > 0) c.dim("pkg list --upgradable shows what · upgrade asks which to do")
+    }
+
+    private suspend fun listUpgradable(app: dev.cliui.App, c: Ctx) {
+        val apps = upgradable(app); val lx = app.linux.upgradable()
+        c.out("Phone apps (${apps.size})", Tone.ACCENT)
+        if (apps.isEmpty()) c.dim("  up to date") else apps.forEach { (f, cur) -> c.out("  ${f.name.take(22).padEnd(22)} $cur → ${f.version}") }
+        if (Flavor.LINUX_DOWNLOADS && app.linux.installed()) {
+            c.out("Linux tools (${lx.size})", Tone.ACCENT)
+            if (lx.isEmpty()) c.dim("  up to date") else lx.forEach { (n, v) -> c.out("  ${n.take(22).padEnd(22)} $v") }
+        }
+    }
+
+    private suspend fun upgrade(app: dev.cliui.App, a: List<String>, c: Ctx): Int {
+        val yes = "-y" in a; val words = a.filter { !it.startsWith("-") }
+        val linuxOn = Flavor.LINUX_DOWNLOADS && app.linux.installed()
+        val group = when (words.firstOrNull()) {
+            "apps", "app", "phone" -> "a"; "linux", "debian", "tools" -> "l"; "all", "both" -> "b"
+            null -> if (!linuxOn) "a" else { listUpgradable(app, c); c.ask("Update which? [a]pps · [l]inux · [b]oth · [n]one: ", listOf("a", "l", "b", "n")).trim().lowercase().take(1) }
+            else -> "a"   // upgrade <app name…>
+        }
+        val names = if (words.firstOrNull() in setOf("apps", "app", "phone", "linux", "debian", "tools", "all", "both")) words.drop(1) else words
+        var st = 0
+        if (group == "a" || group == "b") st = st or upgradeApps(app, names, yes, c)
+        if (group == "l" || group == "b") {
+            if (!linuxOn) { c.err(if (Flavor.LINUX_DOWNLOADS) "Linux tools are not installed — linux-install" else "this build's Linux tools update with cli-ui itself"); st = 1 }
+            else { c.out("Linux tools:", Tone.ACCENT); st = st or c.exec("apt-get upgrade ${if (yes) "-y" else ""}") }
+        }
+        if (group == "n" || group.isEmpty()) c.out("Nothing changed.")
+        return st
+    }
+
+    private suspend fun upgradeApps(app: dev.cliui.App, names: List<String>, yes: Boolean, c: Ctx): Int {
+        val l = upgradable(app).filter { (f, _) -> names.isEmpty() || f.pkg in names || f.name.lowercase() in names.map { it.lowercase() } }
+        c.out("Phone apps:", Tone.ACCENT)
+        if (l.isEmpty()) { c.out("  all up to date"); return 0 }
+        if (!Flavor.APK_INSTALLS) { l.forEach { (f, _) -> openFdroid(app, f.pkg) }; c.out("  opened F-Droid for ${l.size} app(s) — tap Update there"); return 0 }
+        if (!yes && !c.confirm("  update ${l.size} app(s): ${l.joinToString { it.first.name }}?")) return 1
+        l.forEach { (f, _) -> Installer.install(c, f) }
+        c.out("  ${l.size} updated. Apps from Google Play are updated by the Play Store."); return 0
     }
 
     private fun upgradable(app: dev.cliui.App) = FDroid.apps().mapNotNull { f -> installed(f.pkg)?.let { pi -> if (pi.longVersionCode < f.code) f to (pi.versionName ?: "") else null } }

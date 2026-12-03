@@ -95,19 +95,14 @@ Files: ~/sms/<name>   e.g. tail -5 ~/sms/amit · grep -ri otp ~/sms"""
     val call = object : SubCommand() {
         override val name = "call"; override val window = "call"
         override val summary = "phone calls: dial, call log, controls"
-        override val help = """Usage: call <name|number> · call ls [-m] [-n N] [name]
+        override val help = """Usage: call <name|number> · call ls (same as: calls)
   ans · rej · end [name|all] · hold · merge · swap · mute · speaker · keypad <digits>
   jobs shows the call window; fg call brings it back
 File: ~/calls"""
         override val subs: Map<String, suspend (List<String>, Ctx) -> Int> = mapOf(
-            "ls" to { a, c ->
-                if (!Perms.need(c, "call", Manifest.permission.READ_CALL_LOG)) 1 else {
-                    val o = Args(a); var l = CallLog.rows().reversed()
-                    if (o.has("m")) l = l.filter { it.type == "missed" }
-                    o.positional.firstOrNull()?.let { q -> l = l.filter { it.name.contains(q, true) } }
-                    l.takeLast(o.int(40, "n")).forEach { r -> c.out("${CallLog.fmt(r.time)}  ${r.type.padEnd(8)} ${r.name.take(18).padEnd(18)} ${if (r.seconds > 0) "%d:%02d".format(r.seconds / 60, r.seconds % 60) else "-"}", if (r.type == "missed") Tone.WARN else Tone.NORMAL) }; 0
-                }
-            },
+            "ls" to { a, c -> history(a, c) },
+            "log" to { a, c -> history(a, c) },
+            "history" to { a, c -> history(a, c) },
         )
         override suspend fun fallback(args: List<String>, ctx: Ctx): Int {
             if (!Perms.need(ctx, "call", Manifest.permission.CALL_PHONE)) return 1
@@ -119,10 +114,24 @@ File: ~/calls"""
         override val defaultSub = "ls"
     }
 
+    private suspend fun history(a: List<String>, c: Ctx): Int =
+        if (!Perms.need(c, "calls", Manifest.permission.READ_CALL_LOG)) 1 else CallLog.history(a, c)
+
+    private val calls = Simple("calls", "call history: who called you and when", """Usage: calls [today|yesterday|week] [name|number] [-m] [-i] [-o] [-n N] [-v]
+  calls               last 50 calls, grouped by day (newest at the bottom)
+  calls -m            missed calls only (also: missed)
+  calls today         today's calls · calls yesterday · calls week
+  calls amit          calls with Amit · calls 98765 (part of a number)
+  calls -i / -o       incoming only / outgoing only
+  calls -v            show numbers too
+  calls | grep missed one plain line per call for grep and awk
+File: ~/calls""", aliases = listOf("callhistory"), comp = { listOf("today", "yesterday", "week", "-m", "-i", "-o", "-v", "-n") + names() }) { a, c -> history(a, c) }
+
     private fun ctl(name: String, summary: String, aliases: List<String> = emptyList(), f: suspend (List<String>, Ctx) -> Int) = Simple(name, summary, aliases = aliases, window = "call", body = f)
 
     fun register(r: Registry, app: App) {
-        r.add(sms, call,
+        r.add(sms, call, calls,
+            Simple("missed", "missed calls (same as calls -m)", "missed [today|name]") { a, c -> history(listOf("-m") + a, c) },
             ctl("ans", "answer the ringing call (others go on hold)", listOf("answer")) { _, c -> Calls.ringingCall()?.let { Calls.answer(it); c.ok("☎ ${it.name} — on the line"); 0 } ?: 1.also { c.err("ans: no ringing call") } },
             ctl("rej", "reject the ringing call", listOf("reject")) { a, c -> val x = Calls.ringingCall() ?: return@ctl 1.also { c.err("rej: no ringing call") }; x.call.reject(a.isNotEmpty(), a.joinToString(" ").ifBlank { null }); c.out("rejected ${x.name}"); 0 },
             ctl("end", "hang up (end <name> · end all)", listOf("hangup")) { a, c -> val l = if (a.firstOrNull() == "all") Calls.active() else listOfNotNull(Calls.find(a.firstOrNull())); if (l.isEmpty()) 1.also { c.err("end: no call") } else { l.forEach { it.call.disconnect() }; 0 } },

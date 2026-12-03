@@ -57,7 +57,7 @@ object Alerts {
         val fresh = items.filter { it.time > lastCheck && it.kind in setOf(Kind.ALERT, Kind.NOTIF) }; lastCheck = System.currentTimeMillis()
         if (fresh.isEmpty()) return
         val parts = fresh.groupBy { when (it.app) { "Phone" -> "missed call"; "Messages" -> "SMS"; "WhatsApp" -> "WhatsApp message"; "Gmail" -> "mail"; else -> "notification" } }.map { (k, v) -> "${v.size} new $k${if (v.size > 1 && k != "SMS") "s" else ""}" }
-        Hub.print("You have ${parts.joinToString(", ")}.  (alerts · n)", Tone.WARN)
+        Hub.print("You have ${parts.joinToString(", ")}.  (${if (fresh.any { it.app == "Phone" }) "missed · " else ""}alerts · n)", Tone.WARN)
     }
 
     fun time(t: Long): String = java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).toLocalTime().format(HM)
