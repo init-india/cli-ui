@@ -45,7 +45,7 @@ object Look {
             "bar" to "batt net ram rom / sensors alerts call nav adb", "keys" to "buttons", "keys.color" to "#33ff66") + bar("#c8f7d0"),
         "default" to COMMON + mapOf("bg" to "#000000", "fg" to "#e6e6e6", "prompt" to "\\$ ", "prompt.color" to "#00e000", "input" to "#00e000",
             "ok" to "#4caf50", "warn" to "#ff9800", "error" to "#f44336", "dim" to "#8a8a8a", "accent" to "#ff9800", "size" to "15",
-            "bar" to "time / ram / batt / rom / net / alerts sensors call nav adb / unlocks todo", "keys" to "flat", "keys.color" to "#c62828",
+            "bar" to "time  batt  net / ram  rom / alerts  sensors  call  nav  adb", "keys" to "flat", "keys.color" to "#c62828",
             "bar.time" to "#2196f3", "bar.ram" to "#f44336", "bar.batt" to "#4caf50", "bar.rom" to "#9c27b0", "bar.net" to "#ffeb3b",
             "bar.alerts" to "#ff9800", "bar.sensors" to "#8bc34a", "bar.call" to "#00e5ff", "bar.nav" to "#00e5ff", "bar.unlocks" to "#ff9800", "bar.todo" to "#8bc34a"),
         "amber" to COMMON + mapOf("bg" to "#120c00", "fg" to "#ffb000", "prompt" to "\\u@\\h:\\w\\$ ", "prompt.color" to "#ffcc4d", "input" to "#ffcc4d",

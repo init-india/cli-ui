@@ -246,11 +246,12 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
     }
 
     private fun tab() {
-        val v = input.text.toString(); val l = completion.complete(v); if (l.isEmpty()) return
+        val v = input.text.toString(); if (v.isBlank()) return   // like bash: TAB on an empty line lists nothing
+        val l = completion.complete(v); if (l.isEmpty()) return
         val words = Lexer.lex(v); val last = if (v.endsWith(" ") || words.isEmpty()) "" else words.last().text
         var cp = l[0]; l.forEach { s -> var i = 0; while (i < cp.length && i < s.length && cp[i].equals(s[i], true)) i++; cp = cp.take(i) }
         val base = v.dropLast(last.length)
-        if (l.size == 1) input.setText(base + l[0] + if (l[0].endsWith("/")) "" else " ") else if (cp.length > last.length) input.setText(base + cp) else Hub.print(l.joinToString("   "), Tone.DIM)
+        if (l.size == 1) input.setText(base + l[0] + if (l[0].endsWith("/")) "" else " ") else if (cp.length > last.length) input.setText(base + cp) else Hub.print(if (l.size > 24) "${l.size} matches — type more letters" else l.joinToString("   "), Tone.DIM)
         input.setSelection(input.length())
     }
 

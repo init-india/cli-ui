@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.3
+- TAB on an empty line does nothing (it listed every command and app); with many matches it says how many instead of listing them all
+- The top bar shows all its lines again (only the first two were visible) and is more compact: time, battery, network / RAM, storage / alerts
+
 ## 0.22.2
 - Fixed: "cli-ui keeps stopping" — 0.22 looked for its settings file in the wrong folder and stopped when it could not create it. A broken or unreadable settings file can no longer stop the app; the default look is used instead
 - If cli-ui ever stops unexpectedly, the next start says so in one line, and `dmesg` shows the details (also in `~/.local/state/cli-ui/crash.log`)
