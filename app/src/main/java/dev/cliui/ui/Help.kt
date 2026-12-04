@@ -51,6 +51,7 @@ EVERYDAY JOBS
   web page              xdg-open https://… · w3m <url> (Linux tools)
   lock                  lock (or double-tap the screen)
   all settings          set -l · set <name> <value>
+  how cli-ui looks      look · look theme tui · look bar … · look edit
 
 STILL NEED THE APP'S OWN SCREEN
   camera, UPI payment, cab or food ordering, video calls, videos, games:

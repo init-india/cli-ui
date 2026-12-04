@@ -81,7 +81,7 @@ object Hub : Terminal, Windows {
         return true
     }
     fun openGui(label: String, pkg: String) { val i = wins.indexOfFirst { it.gui == pkg }; if (i >= 0) { focus(i); return }; wins += Win(label, "[$label]> ").also { it.gui = pkg }; focus(wins.lastIndex) }
-    fun prompt(user: String, host: String, cwd: String): String = w().ask?.let { shortAsk(it.question) } ?: if (cur == 0) "$user@$host:$cwd$ " else w().prompt
+    fun prompt(user: String, host: String, cwd: String): String = w().ask?.let { shortAsk(it.question) } ?: if (cur == 0) (dev.cliui.App.instance.shell.env["PS1"]?.let { ps1 -> dev.cliui.ui.Look.prompt(user, host, cwd, ps1) } ?: dev.cliui.ui.Look.prompt(user, host, cwd)) else w().prompt
     /** A long question is shown as the last output line; next to the cursor only its tail ("[y/N] ", "> "), so what you type stays visible. */
     fun shortAsk(q: String): String = if (q.length <= 24) q else Regex("""(\[[^\]]*\]:?\s*)$""").find(q.trimEnd())?.value?.let { it.trimEnd() + " " }
         ?: q.trimEnd().substringAfterLast(' ').takeIf { it.length <= 12 && (it.endsWith(":") || it.endsWith("?")) }?.let { "$it " } ?: "> "

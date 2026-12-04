@@ -25,11 +25,34 @@ object UiCommands {
             },
             Simple("w", "list or switch windows (same as jobs / fg)", "w [n|name]") { a, c -> if (a.isEmpty()) c.exec("jobs") else c.exec("fg ${a[0]}") },
             Simple("home", "go to the home window") { _, _ -> Hub.focus(0); 0 },
-            Simple("look", "colours, font, size, wallpaper", "look bg|fg|accent <name|#hex> · look font mono|sans|serif · look size 10–18 · look wallpaper on|off · look chips off|answers|on · look keyboard plain|strict · look reset\n  chips: a row of tappable words above the prompt — off (default), answers (only for y/n questions), on (also completions)\n  keyboard: plain (default) · strict hides word suggestions on keyboards that ignore the usual flag (some keyboards then show *****)", comp = { a -> if (a.size <= 1) listOf("bg", "fg", "accent", "font", "size", "wallpaper", "chips", "keyboard", "reset") else listOf("black", "green", "amber", "white", "blue", "navy", "paper") }) { a, c ->
-                val k = a.getOrNull(0) ?: return@Simple 0.also { listOf("bg", "fg", "accent", "font", "size", "wallpaper", "chips", "keyboard").forEach { k -> c.out("look.$k = ${app.store.cfg("look.$k")}") } }
-                if (k == "reset") listOf("bg", "fg", "accent", "font", "size", "wallpaper", "chips", "keyboard").forEach { app.store.remove("config", "look.$it") }
-                else { val v = a.getOrNull(1) ?: return@Simple 2.also { c.err("look $k <value>") }; if (k in setOf("bg", "fg", "accent")) runCatching { Look.parse(v) }.getOrElse { c.err("look: unknown colour $v"); return@Simple 1 }; app.store.put("config", "look.$k", v) }
-                Hub.onChange?.invoke(); c.ok("✓ look updated (reopen the screen to apply fonts)"); 0
+            Simple("look", "how cli-ui looks: themes, colours, top bar, prompt, keys — all in ~/.config/cli-ui/look.conf", """Usage: look · look theme <classic|tui|amber|matrix|paper> · look <key> <value> · look reset · look edit
+  look                     every setting and its value
+  look theme tui           black, one colour per kind of information (like T-UI)
+  look bar "time / batt ram rom / net alerts"     top bar fields; / = new line
+  look bar.ram red         colour of one field (names or #rrggbb)
+  look prompt '\u@\h:\w\$ '                      bash PS1 style (or: export PS1='$ ')
+  look keys flat           extra keys as coloured symbols · buttons · off
+  look size 15 · look font mono · look time.format "HH:mm"
+  look edit                open the file in nano — it applies within a few seconds
+Bar fields: time date batt net ram rom sensors alerts call nav adb unlocks todo""",
+                comp = { a -> when { a.size <= 1 -> listOf("theme", "reset", "edit") + Look.KEYS.keys; a[0] == "theme" -> Look.THEMES.keys.toList(); a[0] == "keys" -> listOf("flat", "buttons", "off"); a[0] == "font" -> listOf("mono", "sans", "serif"); a[0] in setOf("wallpaper") -> listOf("on", "off"); a[0] == "chips" -> listOf("off", "answers", "on"); a[0] == "keyboard" -> listOf("plain", "strict"); else -> listOf("black", "white", "green", "red", "blue", "yellow", "orange", "purple", "cyan", "lime", "amber", "grey") } }) { a, c ->
+                val k = a.getOrNull(0)
+                when {
+                    k == null -> { Look.all().filterKeys { it in Look.KEYS }.toSortedMap(compareBy { Look.KEYS.keys.indexOf(it) }).forEach { (x, v) -> c.out("${x.padEnd(13)} $v") }; c.dim(Look.file.path.replace(app.fs.home, "~")); return@Simple 0 }
+                    k == "edit" -> return@Simple c.exec("nano ~/.config/cli-ui/look.conf")
+                    k == "reset" -> { Look.theme(Look.get("theme").takeIf { it in Look.THEMES } ?: "classic") }
+                    k == "theme" -> { val t = a.getOrNull(1) ?: return@Simple 0.also { c.out(Look.get("theme")); c.dim("themes: ${Look.THEMES.keys.joinToString(" ")}") }
+                        if (t !in Look.THEMES) return@Simple 1.also { c.err("look: no theme '$t' — ${Look.THEMES.keys.joinToString(" ")}") }; Look.theme(t) }
+                    k !in Look.KEYS -> return@Simple 1.also { c.err("look: unknown setting '$k' — look shows them all") }
+                    else -> {
+                        val v = a.drop(1).joinToString(" ").ifEmpty { return@Simple 0.also { c.out(Look.get(k)) } }
+                        val isColour = k in setOf("bg", "fg", "prompt.color", "input", "ok", "warn", "error", "dim", "accent", "keys.color") || (k.startsWith("bar.") )
+                        if (isColour) runCatching { Look.parse(v) }.getOrElse { return@Simple 1.also { c.err("look: unknown colour '$v' (a name like red, or #rrggbb)") } }
+                        if (k == "size" && v.toFloatOrNull()?.let { it in 10f..22f } != true) return@Simple 1.also { c.err("look: size 10–22") }
+                        Look.set(k, v)
+                    }
+                }
+                Hub.onChange?.invoke(); 0
             },
             Simple("help", "how cli-ui works and the command for each everyday job", "help · help <word> · help all", window = "help") { a, c ->
                 val q = a.joinToString(" ").lowercase()

@@ -105,7 +105,10 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
             override fun handleOnBackPressed() { if (Hub.cur != 0) Hub.background() }
         })
         handleIntent(intent)
-        lifecycleScope.launch { while (true) { sysbar.text = SysBar.render(this@MainActivity); delay(3000) } }
+        lifecycleScope.launch { while (true) {
+            if (Look.load()) { Look.apply(this@MainActivity); buildKeys(); adapter.notifyDataSetChanged(); refresh() }   // look.conf edited
+            sysbar.text = SysBar.render(this@MainActivity); delay(3000)
+        } }
         refresh()
     }
 
@@ -168,14 +171,23 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
     }
 
     // ---------- keys ----------
+    /** Extra keys — look keys buttons (grey keys) · flat (coloured symbols, like T-UI) · off. */
     private fun buildKeys() {
         val r1 = listOf("ESC", "/", "-", "_", "↑", "~", "⏎"); val r2 = listOf("TAB", "CTRL", "ALT", "←", "↓", "→", "|")
+        val style = Look.get("keys")
         listOf(R.id.keys1 to r1, R.id.keys2 to r2).forEach { (id, keys) ->
-            val row = findViewById<LinearLayout>(id)
-            keys.forEach { k -> row.addView(Button(this).apply { text = k; isAllCaps = false; typeface = Typeface.MONOSPACE; textSize = 12f; minHeight = 0; minimumHeight = 0; setPadding(0, 18, 0, 18)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f); setOnClickListener { key(k) } }) }
+            val row = findViewById<LinearLayout>(id); row.removeAllViews(); row.visibility = if (style == "off") View.GONE else View.VISIBLE
+            keys.forEach { k ->
+                val v: TextView = if (style == "flat") TextView(this).apply {
+                    text = FLAT[k] ?: k; gravity = android.view.Gravity.CENTER; setTextColor(Look.color("keys.color")); textSize = if (k.length == 1) 22f else 13f
+                    typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); setPadding(0, 14, 0, 14); setBackgroundResource(android.R.drawable.list_selector_background)
+                } else Button(this).apply { text = k; isAllCaps = false; typeface = Typeface.MONOSPACE; textSize = 12f; minHeight = 0; minimumHeight = 0; setPadding(0, 18, 0, 18) }
+                v.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f); v.setOnClickListener { key(k) }
+                row.addView(v)
+            }
         }
     }
+    private val FLAT = mapOf("ESC" to "✕", "⏎" to "↵", "TAB" to "⇥", "CTRL" to "ctrl", "ALT" to "alt")
 
     private fun key(k: String) {
         when (k) {
@@ -237,7 +249,7 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
 
     private fun suggest() {
         chips.removeAllViews()
-        val mode = app.store.cfg("look.chips")   // off (default) · answers · on — the user remembers the commands; chips are opt-in
+        val mode = Look.get("chips")   // off (default) · answers · on — the user remembers the commands; chips are opt-in
         val ask = Hub.w().ask
         val list = when {
             mode == "off" -> emptyList()
@@ -264,7 +276,7 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
         // Brahmi show ***** — only `look keyboard strict` uses it. Real password type only while a PIN/password is asked.
         val type = android.text.InputType.TYPE_CLASS_TEXT or when {
             Hub.w().ask?.secret == true -> android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            app.store.cfg("look.keyboard") == "strict" -> android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            Look.get("keyboard") == "strict" -> android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             else -> android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         }
         if (input.inputType != type) input.inputType = type   // setting it restarts the keyboard, so only on change
@@ -291,7 +303,7 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
         fun submit(l: List<Line>) { data = l; notifyDataSetChanged() }
         override fun getItemCount() = data.size
         override fun onCreateViewHolder(p: ViewGroup, t: Int) = object : RecyclerView.ViewHolder(TextView(p.context).apply { typeface = Look.typeface; textSize = Look.size; setTextIsSelectable(true) }) {}
-        override fun onBindViewHolder(h: RecyclerView.ViewHolder, i: Int) { (h.itemView as TextView).apply { text = data[i].text; setTextColor(Look.color(data[i].tone)) } }
+        override fun onBindViewHolder(h: RecyclerView.ViewHolder, i: Int) { (h.itemView as TextView).apply { text = data[i].text; setTextColor(Look.color(data[i].tone)); typeface = Look.typeface; textSize = Look.size } }
     }
 
     companion object {

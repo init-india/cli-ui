@@ -62,6 +62,9 @@ class App : Application() {
         registry.add(dev.cliui.core.Simple("__complete", "completion helper for the Debian side") { a, c -> dev.cliui.core.Completion(registry, shell, { firstWords() }).complete(a.joinToString(" ")).forEach { c.out(it) }; 0 })
 
         // Anything not built in: an app name, a Debian command (runs in the Linux layer), or command-not-found.
+        androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) { dev.cliui.ui.Unlocks.record() }
+        }, android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         shell.notFound = { argv, ctx -> AppCommands.launchByName(this, argv, ctx) ?: linux.exec(argv, ctx) }
         SettingsCommands.mountSys(fs, this)
 
