@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Process
 import androidx.core.content.FileProvider
 import dev.cliui.App
+import dev.cliui.core.Args
 import dev.cliui.core.Ctx
 import dev.cliui.core.Registry
 import dev.cliui.core.Simple
@@ -19,9 +20,11 @@ import java.io.File
 
 /** Launchable apps. `id` is a short typed name: whatsapp, hdfc, youtube … */
 object AppsRepo {
-    data class A(val id: String, val label: String, val pkg: String)
+    /** system = came with the phone (Camera, Clock, Chrome…), even if updated since. */
+    data class A(val id: String, val label: String, val pkg: String, val system: Boolean = false)
     fun all(c: Context): List<A> = c.getSystemService(LauncherApps::class.java).getActivityList(null, Process.myUserHandle())
-        .map { A(it.label.toString().lowercase().replace(Regex("[^a-z0-9]+"), ""), it.label.toString(), it.applicationInfo.packageName) }
+        .map { A(it.label.toString().lowercase().replace(Regex("[^a-z0-9]+"), ""), it.label.toString(), it.applicationInfo.packageName,
+            it.applicationInfo.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0) }
         .distinctBy { it.pkg }.sortedBy { it.id }
     fun find(c: Context, q: String) = all(c).let { l -> val k = q.lowercase().replace(Regex("[^a-z0-9]+"), ""); l.firstOrNull { it.id == k || it.pkg == q } ?: l.firstOrNull { it.id.startsWith(k) } }
 }
@@ -55,7 +58,12 @@ object AppCommands {
             Simple("which", "where a command or app comes from", "which <name>") { a, c ->
                 a.forEach { n -> when { r.find(n) != null -> c.out("/usr/bin/$n  (cli-ui)"); AppsRepo.find(app, n) != null -> c.out("/apps/$n  (${AppsRepo.find(app, n)!!.pkg})"); else -> return@Simple c.exec("command -v $n") } }; 0
             },
-            Simple("apps", "installed apps (see also pkg list, ls /apps)", "apps [filter]") { a, c -> AppsRepo.all(app).filter { a.isEmpty() || a[0] in it.id }.forEach { c.out("${it.id.padEnd(16)} ${it.label.padEnd(20)} ${it.pkg}") }; 0 },
+            Simple("apps", "apps you installed (-a: also the phone's own, -s: only the phone's own)", "apps [-a|-s] [-l] [filter]\n  -a  all apps, including those that came with the phone\n  -s  only apps that came with the phone (Camera, Clock, Chrome…)\n  -l  long: also the Android package name", comp = { listOf("-a", "-s", "-l") }) { a, c ->
+                val o = Args(a); val q = o.positional.firstOrNull()?.lowercase()
+                val l = AppsRepo.all(app).filter { (o.has("a") || it.system == o.has("s")) && (q == null || q in it.id) && it.pkg != app.packageName }
+                l.forEach { c.out(if (o.has("l")) "${it.id.padEnd(16)} ${it.label.padEnd(20)} ${it.pkg}" else "${it.id.padEnd(16)} ${it.label}") }
+                if (l.isEmpty()) 1 else 0
+            },
             Simple("ps", "running apps (usage access) — Debian processes: ps aux in linux") { a, c ->
                 val um = app.getSystemService(UsageStatsManager::class.java); val now = System.currentTimeMillis()
                 val l = um.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 3_600_000, now).filter { it.lastTimeUsed > now - 3_600_000 }.sortedByDescending { it.lastTimeUsed }

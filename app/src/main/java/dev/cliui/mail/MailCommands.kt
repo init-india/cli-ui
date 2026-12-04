@@ -38,6 +38,7 @@ object Mail {
     private fun host(kind: String) = App.instance.store.get("config", "mail.$kind") ?: "$kind.gmail.com"
     fun user() = App.instance.store.get("config", "mail.user")
     private fun pass() = App.instance.vault.get("mail.pass")
+    fun reset() { runCatching { store?.close() }; store = null; cache = emptyList() }
 
     private suspend fun inbox(): Folder = withContext(Dispatchers.IO) {
         val s = store?.takeIf { it.isConnected } ?: Session.getInstance(props()).getStore("imaps").also { it.connect(user(), pass()); store = it }
@@ -100,8 +101,9 @@ object MailCommands {
 Files: ~/mail/inbox · ~/mail/<n>.eml"""
         override val defaultSub = "ls"
         override val subs: Map<String, suspend (List<String>, Ctx) -> Int> = mapOf(
-            "login" to { a, c -> val u = a.firstOrNull() ?: c.ask("account (you@gmail.com): "); val p = c.ask("app password: ", secret = true); App.instance.store.put("config", "mail.user", u.trim()); App.instance.vault.put("mail.pass", p.trim()); c.ok("✓ saved · mail ls"); 0 },
-            "ls" to { a, c -> if (Mail.user() == null) 1.also { c.err("mail: no account — mail login") } else { val o = Args(a); val l = Mail.list(o.has("u"), o.int(20, "n")); l.forEach { m -> c.out("${m.n.toString().padStart(3)} ${if (m.read) " " else "N"} ${CallLog.fmt(m.date)}  ${m.from.take(18).padEnd(18)} ${m.subject}", if (m.read) Tone.NORMAL else Tone.WARN) }; if (l.isEmpty()) c.dim("no mail"); 0 } },
+            "login" to { a, c -> login(a, c) },
+            "logout" to { _, c -> App.instance.store.remove("config", "mail.user"); App.instance.vault.remove("mail.pass"); Mail.reset(); c.out("signed out"); 0 },
+            "ls" to { a, c -> if (Mail.user() == null && login(emptyList(), c) != 0) 1 else { val o = Args(a); val l = Mail.list(o.has("u"), o.int(20, "n")); l.forEach { m -> c.out("${m.n.toString().padStart(3)} ${if (m.read) " " else "N"} ${CallLog.fmt(m.date)}  ${m.from.take(18).padEnd(18)} ${m.subject}", if (m.read) Tone.NORMAL else Tone.WARN) }; if (l.isEmpty()) c.dim("no mail"); 0 } },
             "read" to { a, c -> val m = Mail.cache.getOrNull((a.firstOrNull()?.toIntOrNull() ?: 0) - 1) ?: return@to 1.also { c.err("mail read <n> — numbers from mail ls") }; val (_, b) = Mail.body(m.uid); c.out("From: ${m.from}\nSubject: ${m.subject}\nDate: ${CallLog.fmt(m.date)}\n", Tone.ACCENT); b.lines().forEach { c.out(it) }; 0 },
             "send" to { a, c ->
                 val o = Args(a); val to = emailFor(o.positional.joinToString(" ").ifBlank { c.ask("To: ") }) ?: return@to 1.also { c.err("mail: no email address for that name") }
@@ -115,6 +117,30 @@ Files: ~/mail/inbox · ~/mail/<n>.eml"""
             "search" to { a, c -> val q = a.joinToString(" "); val f = Mail.list(false, 200).filter { q.lowercase() in (it.from + it.subject).lowercase() }; f.forEach { m -> c.out("${m.n.toString().padStart(3)}  ${m.from.take(18).padEnd(18)} ${m.subject}") }; if (f.isEmpty()) 1 else 0 },
             "drafts" to { _, c -> val d = App.instance.store.map("maildrafts"); d.entries.forEachIndexed { i, (_, v) -> val p = v.split('\u0000'); c.out("  ${i + 1}  to ${p[0]} · \"${p[1]}\" · ${p[2].take(30)}") }; if (d.isEmpty()) c.dim("no drafts"); 0 },
         )
+        /**
+         * Sign in once. Gmail does not let other mail programs use your normal password: it needs an "app password"
+         * (Google account › Security › 2-Step Verification on › App passwords). It is 16 letters, used only by cli-ui.
+         */
+        private suspend fun login(a: List<String>, c: Ctx): Int {
+            c.out("Sign in to Gmail (once)", Tone.ACCENT)
+            val u = (a.firstOrNull() ?: c.ask("Gmail address: ")).trim()
+            if ('@' !in u) return 1.also { c.err("mail: that is not an email address") }
+            c.out("Gmail needs an app password — a 16-letter password just for cli-ui (your normal password won't work).")
+            c.out("Opening Google's App passwords page: make one named cli-ui, copy it, come back.")
+            c.out("(If the page says it isn't available, turn on 2-Step Verification first.)")
+            if (u.endsWith("@gmail.com") || u.endsWith("@googlemail.com")) runCatching {
+                App.instance.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://myaccount.google.com/apppasswords")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            val p = c.ask("App password (paste it here): ", secret = true).replace(" ", "")
+            if (p.isBlank()) return 1.also { c.out("not signed in") }
+            App.instance.store.put("config", "mail.user", u); App.instance.vault.put("mail.pass", p); Mail.reset()
+            c.out("Checking…")
+            return runCatching { Mail.list(false, 1) }.fold({ c.ok("✓ signed in as $u"); 0 }) { e ->
+                App.instance.store.remove("config", "mail.user"); App.instance.vault.remove("mail.pass"); Mail.reset()
+                c.err("mail: Google refused the sign-in (${e.message?.take(80)}) — check the address and the app password"); 1
+            }
+        }
+
         override suspend fun fallback(args: List<String>, ctx: Ctx) = if (args[0].toIntOrNull() != null) subs.getValue("read")(args, ctx) else subs.getValue("search")(args, ctx)
     }
 

@@ -65,7 +65,15 @@ object Builtins {
                 if (win.focus(i)) 0 else 1
             },
             Simple("bg", "leave the current job running and go back") { _, c -> win.background()?.let { c.out("[${it.index + 1}]+ ${it.name} &"); 0 } ?: 1.also { c.err("bg: no current job") } },
-            Simple("kill", "end a job (%n, %b1) or stop an app", "kill %n · kill %b1 · kill <app> · kill -9 <pid>") { a, c ->
+            Simple("killall", "close every window except home (and stop the apps in them); killall <app> stops one app", "killall · killall <app>") { a, c ->
+                if (a.isNotEmpty()) return@Simple c.exec("am force-stop " + a.joinToString(" ") { Lexer.quote(it) })
+                var n = 0
+                sh.jobs.toList().forEach { j -> j.cancel(); sh.jobs.remove(j); n++ }
+                while (true) { val l = win.list(); val i = l.lastOrNull { it.index > 0 }?.index ?: break; val r = win.close(i); if (r != null) { c.err("killall: ${l[i].name}: $r"); break }; n++ }
+                c.out(if (n == 0) "nothing to close" else "$n closed"); 0
+            },
+            Simple("kill", "end a job (%n, %b1) or stop an app", "kill %n · kill %b1 · kill <app> · kill all (= killall) · kill -9 <pid>") { a, c ->
+                if (a.firstOrNull() in setOf("all", "-a", "%all")) return@Simple c.exec("killall")
                 val t = a.firstOrNull { !it.startsWith("-") } ?: return@Simple 2.also { c.err("kill: usage: kill %job | app") }
                 if (t.startsWith("%b")) { val j = sh.jobs.firstOrNull { it.id == t.drop(2).toIntOrNull() } ?: return@Simple 1.also { c.err("kill: $t: no such job") }; j.cancel(); sh.jobs.remove(j); c.out("[b${j.id}]+  Terminated              ${j.cmd}"); return@Simple 0 }
                 if (t.startsWith("%")) { val i = win.find(t) ?: return@Simple 1.also { c.err("kill: $t: no such job") }; win.close(i)?.let { c.err("kill: $it"); return@Simple 1 }; c.out("[${i + 1}]   Terminated"); return@Simple 0 }

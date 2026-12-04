@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.3
+- `apps` lists the apps you installed; `apps -a` adds the phone's own (Camera, Clock, Chrome…), `apps -s` shows only those, `-l` adds package names
+- `killall` (or `kill all`) closes every window except home and stops the apps in them; `killall <app>` stops one app
+- `mail` signs you in the first time instead of showing an error: asks your Gmail address, opens Google's App passwords page, checks the sign-in before saving; `mail logout`
+
 ## 0.21.2
 - Questions such as `[y/N]` stay on the screen above the cursor, and what you type is visible while you type it (before, a long question pushed the typing area off the line)
 - TAB completes installed app names (`nif` → `niftysignals`) and, once Debian is installed, its programs (`wg` → `wget`)

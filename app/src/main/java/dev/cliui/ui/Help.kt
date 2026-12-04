@@ -24,7 +24,7 @@ EVERYDAY JOBS
   read SMS              sms · sms amit · sms ls -u (unread)
   send SMS              sms send amit   (or: echo "late" | sms send amit)
   OTP                   copy otp · grep -i otp ~/sms
-  mail                  mail · mail 3 · mail send a@b.com -s "Hi"
+  mail                  mail (signs in the first time) · mail 3 · mail send a@b.com -s "Hi"
   WhatsApp              wa · wa 2 · r 2 on my way
   contacts              contacts · contacts amit · contacts add
   alarm / timer         alarm 6:30 · alarm next · timer 10m
@@ -42,7 +42,8 @@ EVERYDAY JOBS
   volume / brightness   vol 40 · vol ring 80 · bright 40
   silent / DND          ringer vibrate · dnd on
   battery / storage     upower · df -h · free -h
-  open an app           type its name: maps · open "google pay"
+  open an app           type its name: maps · open "google pay" · apps lists yours
+  close apps            exit (this window) · killall (all windows) · kill whatsapp
   install / remove      install vlc · uninstall vlc
   updates               update · upgrade apps · upgrade linux
   copy / paste / share  copy loc · paste · share loc to amit
