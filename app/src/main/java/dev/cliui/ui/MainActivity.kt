@@ -114,7 +114,6 @@ class MainActivity : AppCompatActivity() {
             "┌─┐┬  ┬  ┬  ┌─┐┬ ┬┌┐┌┌─┐┬ ┬┌─┐┬─┐", "│  │  │  │  ├─┤│ │││││  ├─┤├┤ ├┬┘", "└─┘┴─┘┴  ┴─┘┴ ┴└─┘┘└┘└─┘┴ ┴└─┘┴└─",
         ).forEach { Hub.print(it, Tone.ACCENT) }
         Hub.print("cli-ui ${dev.cliui.BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE} · ${if (app.linux.installed()) "Debian 13 inside" else "type linux-install for Debian"}", Tone.OK)
-        Hub.print("help · setup for permissions · jobs lists windows · man <cmd>", Tone.DIM)
         if (app.store.get("state", "setup_done") == null) input.post { run("setup") }
         else Setup.missing(app).takeIf { it > 0 }?.let { Hub.print("$it permission${if (it > 1) "s are" else " is"} off — setup", Tone.WARN) }
     }
@@ -223,8 +222,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun suggest() {
         chips.removeAllViews()
+        val mode = app.store.cfg("look.chips")   // off (default) · answers · on — the user remembers the commands; chips are opt-in
         val ask = Hub.w().ask
-        val list = ask?.choices?.filter { it.startsWith(input.text.toString(), true) || ask.choices.contains(".") } ?: completion.complete(input.text.toString()).take(12)
+        val list = when {
+            mode == "off" -> emptyList()
+            ask != null -> ask.choices.filter { it.startsWith(input.text.toString(), true) || ask.choices.contains(".") }
+            mode == "on" && input.text.isNotBlank() -> completion.complete(input.text.toString()).take(12)
+            else -> emptyList()
+        }
+        (chips.parent as View).visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
         list.take(14).forEach { s -> chips.addView(Button(this).apply { text = s; isAllCaps = false; textSize = 11f; minHeight = 0; minimumHeight = 0; setOnClickListener { chip(s) } }) }
     }
 

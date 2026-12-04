@@ -59,8 +59,6 @@ object CallLog {
             c.out("  ${Instant.ofEpochMilli(r.time).atZone(ZoneId.systemDefault()).format(HM)}  ${mark(r.type)} ${who.take(22).padEnd(22)} ${dur(r.seconds)}".trimEnd(),
                 if (r.type == "missed" || r.type == "rejected") Tone.WARN else Tone.NORMAL)
         }
-        val missedToday = rows(300).count { it.type == "missed" && day(it.time) == today }
-        c.dim("${shown.size} call${if (shown.size == 1) "" else "s"}${if (missedToday > 0) " · $missedToday missed today" else ""} · call <name> to call back · calls -m missed · calls <name> · calls -v numbers")
         return 0
     }
 

@@ -130,10 +130,10 @@ object NavCommands {
         r.add(
             Simple("whereami", "your position (GPS)") { _, c -> if (!Perms.need(c, "location", Manifest.permission.ACCESS_FINE_LOCATION)) 1 else Navigator.here()?.let { c.out("%.5f° N  %.5f° E".format(it.first, it.second)); 0 } ?: 1.also { c.err("no fix yet") } },
             Simple("geocode", "find places and their coordinates", "geocode \"<place or address>\"") { a, c -> Geo.search(a.joinToString(" "), Navigator.here()).forEachIndexed { i, p -> c.out("${i + 1}  ${p.name.padEnd(30)} %.5f,%.5f\n   ${p.address}".format(p.lat, p.lon)) }; 0 },
-            Simple("route", "compare routes without starting (from current location by default)", "route [from] <to> [--via <place>]… [--avoid tolls] [--shortest] [--walk|--bike]", window = "map") { a, c -> if (!Perms.need(c, "location", Manifest.permission.ACCESS_FINE_LOCATION)) 1 else if (plan(a, c) == null) 1 else 0.also { c.dim("start it: nav ${a.joinToString(" ")} &") } },
+            Simple("route", "compare routes without starting (from current location by default)", "route [from] <to> [--via <place>]… [--avoid tolls] [--shortest] [--walk|--bike]", window = "map") { a, c -> if (!Perms.need(c, "location", Manifest.permission.ACCESS_FINE_LOCATION)) 1 else if (plan(a, c) == null) 1 else 0 },
             Simple("nav", "turn-by-turn navigation, voice + text", "nav <to> [--via p] [--avoid tolls] [&]   (& keeps it running in the background)\nnav status · nav stop · nav voice on|off · fg nav · kill %nav", window = "nav") { a, c ->
                 when (a.firstOrNull()) {
-                    null, "status" -> { Navigator.statusLine()?.let { c.out(it) } ?: c.dim("not navigating · nav <place>"); 0 }
+                    null, "status" -> { Navigator.statusLine()?.let { c.out(it) } ?: c.out("not navigating"); 0 }
                     "stop" -> { Navigator.stop(); 0 }
                     "voice" -> { Navigator.voice = a.getOrNull(1) != "off"; 0 }
                     else -> { if (!Perms.need(c, "location", Manifest.permission.ACCESS_FINE_LOCATION)) return@Simple 1; val (rt, name) = plan(a, c) ?: return@Simple 1; Navigator.start(rt, name); rt.steps.take(3).forEach { c.out("  ${it.text}") }; 0 }

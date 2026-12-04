@@ -65,7 +65,7 @@ class Store(context: Context) {
             "confirm" to "on",        // y/N before deleting; sending always ends with Send? [Y/n/d]
             "history" to "on",
             "look.bg" to "#0b0f0c", "look.fg" to "#c8f7d0", "look.accent" to "#33ff66",
-            "look.font" to "monospace", "look.size" to "13", "look.wallpaper" to "off",
+            "look.font" to "monospace", "look.size" to "13", "look.wallpaper" to "off", "look.chips" to "off",
             "ui.menus" to "on",       // numbered beginner menus next to the Linux grammar
             "linux.mirror" to "https://deb.debian.org/debian",
             "fdroid.repos" to "https://f-droid.org/repo,https://apt.izzysoft.de/fdroid/repo",

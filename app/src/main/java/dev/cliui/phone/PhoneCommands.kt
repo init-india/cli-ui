@@ -82,12 +82,12 @@ Files: ~/sms/<name>   e.g. tail -5 ~/sms/amit · grep -ri otp ~/sms"""
             val l = Sms.all().filter { m -> if (x != null) x.phones.any { p -> p.filter { it.isDigit() }.takeLast(9).let { t -> t.isNotEmpty() && m.address.filter { it.isDigit() }.endsWith(t) } } else m.address.contains(q) }.reversed()
             if (l.isEmpty()) return 1.also { ctx.err("no messages with $q") }
             l.takeLast(20).forEach { m -> ctx.out("${CallLog.fmt(m.date)} ${if (m.incoming) "↙" else "↗"} ${m.body}", if (m.incoming) Tone.NORMAL else Tone.ACCENT) }
-            Sms.markRead(l.last().address); ctx.dim("sms send ${x?.name?.split(' ')?.get(0)?.lowercase() ?: q} to reply")
+            Sms.markRead(l.last().address)
             return 0
         }
         override fun complete(args: List<String>) = if (args.size <= 1) (subs.keys + "--help" + names()).toList() else if (args[0] in setOf("send", "ls")) names() + listOf("-u", "-n") else emptyList()
         override suspend fun run(args: List<String>, ctx: Ctx): Int {
-            if (args.isEmpty()) { if (!Perms.need(ctx, "sms", Manifest.permission.READ_SMS)) return 1; Sms.all().groupBy { it.who }.entries.take(20).forEachIndexed { i, (w, l) -> val u = l.count { it.incoming && !it.read }; ctx.out("${(i + 1).toString().padStart(2)} ${CallLog.fmt(l.first().date)} ${w.take(16).padEnd(16)} ${if (u > 0) "($u new) " else ""}${l.first().body.replace('\n', ' ').take(40)}", if (u > 0) Tone.WARN else Tone.NORMAL) }; ctx.dim("sms <name> opens a chat · ls -u · send <name> · help"); return 0 }
+            if (args.isEmpty()) { if (!Perms.need(ctx, "sms", Manifest.permission.READ_SMS)) return 1; Sms.all().groupBy { it.who }.entries.take(20).forEachIndexed { i, (w, l) -> val u = l.count { it.incoming && !it.read }; ctx.out("${(i + 1).toString().padStart(2)} ${CallLog.fmt(l.first().date)} ${w.take(16).padEnd(16)} ${if (u > 0) "($u new) " else ""}${l.first().body.replace('\n', ' ').take(40)}", if (u > 0) Tone.WARN else Tone.NORMAL) }; return 0 }
             return super.run(args, ctx)
         }
     }

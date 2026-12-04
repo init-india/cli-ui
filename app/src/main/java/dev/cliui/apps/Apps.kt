@@ -40,7 +40,7 @@ object AppCommands {
     fun open(app: App, a: AppsRepo.A, c: Ctx): Int {
         val i = app.packageManager.getLaunchIntentForPackage(a.pkg) ?: return 1.also { c.err("${a.label} has no screen to open") }
         Hub.openGui(a.id, a.pkg); app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        c.dim("${a.label} opened as window ${Hub.cur + 1} · Home gesture or Back returns · exit closes it"); return 0
+        return 0
     }
 
     fun register(r: Registry, app: App) {

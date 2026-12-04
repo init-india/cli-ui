@@ -33,7 +33,7 @@ object Setup {
             add(role(RoleManager.ROLE_HOME, "Home screen — cli-ui opens when you press Home"))
             add(role(RoleManager.ROLE_DIALER, "Phone app — calls ring in cli-ui: ans, rej, hold, merge"))
             add(role(RoleManager.ROLE_SMS, "SMS app — read, send and delete SMS"))
-            add(Item("Calls, call history, contacts, SMS, location, Bluetooth", { Perms.RUNTIME.all { Perms.has(*it.second.toTypedArray()) } }, {
+            add(Item("Calls, call history, contacts, SMS, calendar, location, Bluetooth", { Perms.RUNTIME.all { Perms.has(*it.second.toTypedArray()) } }, {
                 val missing = Perms.RUNTIME.flatMap { it.second }.filterNot { Perms.has(it) }
                 val r = Perms.request(*missing.toTypedArray())
                 if (r.blocked.isNotEmpty()) Perms.open(Perms.appDetails())
@@ -72,9 +72,9 @@ object Setup {
         c.out("setup", Tone.ACCENT); list(c, l)
         val todo = l.filterNot { it.done() }
         if ("-l" in args) return 0
-        if (todo.isEmpty()) { c.ok("Everything is on."); helper(c, first); return 0 }
+        if (todo.isEmpty()) { c.ok("Everything is on."); helper(c, first); if (first) c.out("Type help to see how cli-ui works and the command for each everyday job.", Tone.ACCENT); return 0 }
         when (c.ask("${todo.size} to turn on. [Y] all now · [o] one by one · [n] later: ", listOf("y", "o", "n")).trim().lowercase()) {
-            "n" -> { c.dim("Run setup any time. Commands also ask for what they need."); return 0 }
+            "n" -> { if (first) c.out("Type help to see how cli-ui works.", Tone.ACCENT); return 0 }
             "o" -> for (it in todo) { val v = c.ask("  ${it.label} — [Y/n/q] ", listOf("y", "n", "q")).trim().lowercase(); if (v == "q") break; if (v != "n") it.grant() }
             else -> for (it in todo) { c.out("→ ${it.label}", Tone.ACCENT); it.grant() }
         }
@@ -82,6 +82,7 @@ object Setup {
         val left = l.count { !it.done() }
         if (left == 0) c.ok("Everything is on.") else c.dim("$left still off — run setup again any time, or switch them on in Android Settings › Apps › cli-ui.")
         helper(c, first)
+        if (first) c.out("Type help to see how cli-ui works and the command for each everyday job.", Tone.ACCENT)
         if (Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco")) c.out("Xiaomi/POCO: also allow Autostart for cli-ui (Settings › Apps › cli-ui › Autostart), or calls may not ring here.", Tone.WARN)
         if (Build.MANUFACTURER.lowercase() in setOf("oppo", "oneplus", "realme", "vivo")) c.out("${Build.MANUFACTURER}: also allow cli-ui to run in the background (Settings › Battery › cli-ui), or calls may not ring here.", Tone.WARN)
         return 0

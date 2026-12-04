@@ -38,7 +38,7 @@ class LinuxLayer(private val app: App, private val fs: AppFs) {
 
     /** Run argv in Debian (or BusyBox). stdin = ctx.stdin, output streamed into ctx. */
     suspend fun exec(argv: List<String>, c: Ctx): Int {
-        if (!installed()) { c.err("bash: ${argv[0]}: command not found"); c.dim(if (Flavor.LINUX_DOWNLOADS) "  Debian is not installed yet — linux-install (about 30 MB)" else "  this Google Play build has the BusyBox tools only"); return 127 }
+        if (!installed()) { c.err("bash: ${argv[0]}: command not found"); c.dim(if (Flavor.LINUX_DOWNLOADS) "  (Debian tools are not installed: linux-install)" else "  (not in the Google Play build)"); return 127 }
         if (!PhoneFs.ensure(argv, c)) return 1
         val line = argv.joinToString(" ") { Lexer.quote(it) }
         val st = run(line, c)

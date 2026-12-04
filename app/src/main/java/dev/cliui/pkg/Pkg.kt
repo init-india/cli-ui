@@ -162,14 +162,13 @@ object PkgCommand {
     private suspend fun summary(app: dev.cliui.App, c: Ctx) {
         val apps = upgradable(app).size; val lx = app.linux.upgradable().size
         c.out("")
-        c.out("Phone apps   ${if (apps > 0) "$apps can be updated".padEnd(20) + "→ upgrade apps" else "up to date"}", if (apps > 0) Tone.WARN else Tone.OK)
+        c.out("Phone apps   ${if (apps > 0) "$apps can be updated" else "up to date"}", if (apps > 0) Tone.WARN else Tone.OK)
         c.dim("             (apps from Google Play are updated by the Play Store)")
         when {
             !Flavor.LINUX_DOWNLOADS -> c.dim("Linux tools  built in — they update with cli-ui itself")
-            !app.linux.installed() -> c.dim("Linux tools  not installed (linux-install)")
-            else -> c.out("Linux tools  ${if (lx > 0) "$lx can be updated".padEnd(20) + "→ upgrade linux" else "up to date"}", if (lx > 0) Tone.WARN else Tone.OK)
+            !app.linux.installed() -> c.dim("Linux tools  not installed")
+            else -> c.out("Linux tools  ${if (lx > 0) "$lx can be updated" else "up to date"}", if (lx > 0) Tone.WARN else Tone.OK)
         }
-        if (apps > 0 || lx > 0) c.dim("pkg list --upgradable shows what · upgrade asks which to do")
     }
 
     private suspend fun listUpgradable(app: dev.cliui.App, c: Ctx) {
@@ -216,7 +215,7 @@ object PkgCommand {
     private suspend fun install(app: dev.cliui.App, o: Args, c: Ctx): Int {
         val q = o.positional.joinToString(" ")
         val allowed = o.str("source")?.let { s -> Source.values().filter { it.label.startsWith(s) || it.name.lowercase() == s }.toSet() } ?: Source.values().toSet()
-        val choice = Prefer.choose(catalog(app), q, o.has("gui"), allowed) ?: return 100.also { c.out("E: Unable to locate package $q"); c.dim("try: pkg update · pkg search ${q.split(' ').first()}") }
+        val choice = Prefer.choose(catalog(app), q, o.has("gui"), allowed) ?: return 100.also { c.out("E: Unable to locate package $q") }
         var pick = choice.pick
         choice.offerInstead?.let { alt -> c.out("Note: a command-line version exists — ${alt.id} (${alt.summary}).", Tone.ACCENT); if (o.has("y") || c.ask("install ${alt.id} instead? [Y/n] ", listOf("y", "n")).trim().lowercase() != "n") pick = alt }
         if (pick.installed) return 0.also { c.out("${pick.id} is already the newest version.") }

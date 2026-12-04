@@ -49,7 +49,7 @@ object AlertCommands {
                         val t = a.drop(2).joinToString(" ").ifBlank { Compose.write(c).let { r -> if (r.act != Compose.Act.SEND) return@Simple 1; r.body } }
                         if (NotifListener.reply(sbn, t)) 0.also { c.ok("✓ sent through WhatsApp's own notification reply") } else 1
                     }
-                    else -> { if (chats.isEmpty()) c.dim("no WhatsApp messages waiting"); chats.forEachIndexed { i, s -> c.out("${i + 1}  ${s.notification.extras.getCharSequence("android.title")}: ${s.notification.extras.getCharSequence("android.text")}") }; c.dim("r <n> [text] replies"); 0 }
+                    else -> { if (chats.isEmpty()) c.dim("no WhatsApp messages waiting"); chats.forEachIndexed { i, s -> c.out("${i + 1}  ${s.notification.extras.getCharSequence("android.title")}: ${s.notification.extras.getCharSequence("android.text")}") }; 0 }
                 }
             },
         )

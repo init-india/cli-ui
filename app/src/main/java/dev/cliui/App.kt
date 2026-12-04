@@ -54,6 +54,7 @@ class App : Application() {
         AppCommands.register(registry, this)
         PkgCommand.register(registry, this)
         NavCommands.register(registry, this)
+        dev.cliui.daily.Daily.register(registry, this)
         linux.register(registry)
         // used by bash completion inside Debian: cliui __complete "<line>"
         registry.add(dev.cliui.core.Simple("__complete", "completion helper for the Debian side") { a, c -> dev.cliui.core.Completion(registry, shell).complete(a.joinToString(" ")).forEach { c.out(it) }; 0 })

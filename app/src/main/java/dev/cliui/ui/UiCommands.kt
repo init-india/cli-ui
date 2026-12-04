@@ -14,30 +14,34 @@ object UiCommands {
     fun register(r: Registry, app: App) {
         r.add(
             Simple("clear", "clear the window (and alerts / notifications / feed)", "clear [alerts | n | feed]\n  the top system bar and the keys never clear · cls clears only the screen") { a, c ->
-                when (a.firstOrNull()) { "alerts" -> Alerts.clear(alerts = true); "n" -> Alerts.clear(alerts = false); "feed" -> Hub.wins[0].lines.clear(); null -> { Alerts.clear(true); Alerts.clear(false); Hub.clear(Hub.cur == 0); c.dim("cleared · fresh start") } }
+                when (a.firstOrNull()) { "alerts" -> Alerts.clear(alerts = true); "n" -> Alerts.clear(alerts = false); "feed" -> Hub.wins[0].lines.clear(); null -> { Alerts.clear(true); Alerts.clear(false); Hub.clear(Hub.cur == 0) } }
                 0
             },
             Simple("cls", "clear only the screen") { _, _ -> Hub.clear(false); 0 },
             Simple("exit", "close this window (home stays)", "exit · quit · q — a GUI app's window: exit force-stops the app (helper) or removes it from recents", listOf("q")) { _, c ->
-                if (Hub.cur == 0) return@Simple 0.also { c.dim("this is home — it stays open") }
+                if (Hub.cur == 0) return@Simple 0
                 Hub.w().gui?.let { pkg -> c.exec("am force-stop $pkg") }
                 Hub.close(Hub.cur)?.let { c.err(it); 1 } ?: 0
             },
             Simple("w", "list or switch windows (same as jobs / fg)", "w [n|name]") { a, c -> if (a.isEmpty()) c.exec("jobs") else c.exec("fg ${a[0]}") },
             Simple("home", "go to the home window") { _, _ -> Hub.focus(0); 0 },
-            Simple("look", "colours, font, size, wallpaper", "look bg|fg|accent <name|#hex> · look font mono|sans|serif · look size 10–18 · look wallpaper on|off · look reset", comp = { a -> if (a.size <= 1) listOf("bg", "fg", "accent", "font", "size", "wallpaper", "reset") else listOf("black", "green", "amber", "white", "blue", "navy", "paper") }) { a, c ->
-                val k = a.getOrNull(0) ?: return@Simple 0.also { listOf("bg", "fg", "accent", "font", "size", "wallpaper").forEach { k -> c.out("look.$k = ${app.store.cfg("look.$k")}") } }
-                if (k == "reset") listOf("bg", "fg", "accent", "font", "size", "wallpaper").forEach { app.store.remove("config", "look.$it") }
+            Simple("look", "colours, font, size, wallpaper", "look bg|fg|accent <name|#hex> · look font mono|sans|serif · look size 10–18 · look wallpaper on|off · look chips off|answers|on · look reset\n  chips: a row of tappable words above the prompt — off (default), answers (only for y/n questions), on (also completions)", comp = { a -> if (a.size <= 1) listOf("bg", "fg", "accent", "font", "size", "wallpaper", "chips", "reset") else listOf("black", "green", "amber", "white", "blue", "navy", "paper") }) { a, c ->
+                val k = a.getOrNull(0) ?: return@Simple 0.also { listOf("bg", "fg", "accent", "font", "size", "wallpaper", "chips").forEach { k -> c.out("look.$k = ${app.store.cfg("look.$k")}") } }
+                if (k == "reset") listOf("bg", "fg", "accent", "font", "size", "wallpaper", "chips").forEach { app.store.remove("config", "look.$it") }
                 else { val v = a.getOrNull(1) ?: return@Simple 2.also { c.err("look $k <value>") }; if (k in setOf("bg", "fg", "accent")) runCatching { Look.parse(v) }.getOrElse { c.err("look: unknown colour $v"); return@Simple 1 }; app.store.put("config", "look.$k", v) }
                 Hub.onChange?.invoke(); c.ok("✓ look updated (reopen the screen to apply fonts)"); 0
             },
-            Simple("help", "guides; every command also has --help and a man page", "help [topic | all]", window = "help") { a, c ->
+            Simple("help", "how cli-ui works and the command for each everyday job", "help · help <word> · help all", window = "help") { a, c ->
                 val q = a.joinToString(" ").lowercase()
                 when {
-                    q == "all" -> r.all().filterNot { it.name.startsWith("__") }.forEach { c.out("${it.name.padEnd(14)} ${it.summary}") }
-                    q.isEmpty() -> { c.out("Help topics — type a number or a word:", Tone.ACCENT); Help.TOPICS.forEachIndexed { i, t -> c.out("${(i + 1).toString().padStart(2)}  ${t.first}") }; c.dim("help all · <cmd> --help · man <cmd> · apropos <word>") }
+                    q == "all" -> {
+                        val shown = mutableSetOf<String>()
+                        Help.GROUPS.forEach { (g, names) -> val l = names.mapNotNull { r.find(it) }.filter { shown.add(it.name) }; if (l.isNotEmpty()) { c.out(g, Tone.ACCENT); l.forEach { c.out("  ${it.name.padEnd(14)} ${it.summary}") } } }
+                        r.all().filter { !it.name.startsWith("__") && it.name !in shown }.sortedBy { it.name }.takeIf { it.isNotEmpty() }?.let { l -> c.out("Other", Tone.ACCENT); l.forEach { c.out("  ${it.name.padEnd(14)} ${it.summary}") } }
+                    }
+                    q.isEmpty() -> Help.GUIDE.lines().forEach { l -> c.out(l, if (l.isNotEmpty() && l == l.uppercase() && l.first().isLetter()) Tone.ACCENT else Tone.NORMAL) }
                     q.toIntOrNull() != null -> Help.TOPICS.getOrNull(q.toInt() - 1)?.let { c.out(it.first, Tone.ACCENT); c.out(it.second) }
-                    else -> Help.TOPICS.filter { q in (it.first + it.second).lowercase() }.ifEmpty { null }?.forEach { c.out(it.first, Tone.ACCENT); c.out(it.second) } ?: c.err("no help topic matches '$q' — try apropos $q")
+                    else -> Help.TOPICS.filter { q in (it.first + it.second).lowercase() }.ifEmpty { null }?.forEach { c.out(it.first, Tone.ACCENT); c.out(it.second) } ?: (r.find(q)?.let { c.exec("$q --help") } ?: c.err("help: nothing about '$q'"))
                 }
                 0
             },
