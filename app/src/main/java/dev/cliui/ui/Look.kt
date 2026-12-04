@@ -91,6 +91,11 @@ object Look {
             s.put("state", "look.v", "2")
             if (f.exists() && f.readText().contains(Regex("""(?m)^theme\s*=\s*classic"""))) write(THEMES.getValue("default") + ("theme" to "default"))
         }
+        if (s.get("state", "look.v") == "2") {   // 0.22.0–0.22.2 wrote a 6-line top bar; use the compact one unless it was changed
+            s.put("state", "look.v", "3")
+            if (f.exists()) { val t = f.readText(); val old = "bar = time / ram / batt / rom / net / alerts sensors call nav adb / unlocks todo"
+                if (old in t) { f.writeText(t.replace(old, "bar = " + THEMES.getValue("default").getValue("bar"))); stamp = -1L } }
+        }
         if (f.lastModified() == stamp) return false
         stamp = f.lastModified()
         val read = f.readLines().map { it.substringBefore(" #").trim() }.filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
