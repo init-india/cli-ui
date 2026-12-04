@@ -81,7 +81,12 @@ object Hub : Terminal, Windows {
         return true
     }
     fun openGui(label: String, pkg: String) { val i = wins.indexOfFirst { it.gui == pkg }; if (i >= 0) { focus(i); return }; wins += Win(label, "[$label]> ").also { it.gui = pkg }; focus(wins.lastIndex) }
-    fun prompt(user: String, host: String, cwd: String): String = w().ask?.question ?: if (cur == 0) "$user@$host:$cwd$ " else w().prompt
+    fun prompt(user: String, host: String, cwd: String): String = w().ask?.let { shortAsk(it.question) } ?: if (cur == 0) "$user@$host:$cwd$ " else w().prompt
+    /** A long question is shown as the last output line; next to the cursor only its tail ("[y/N] ", "> "), so what you type stays visible. */
+    fun shortAsk(q: String): String = if (q.length <= 24) q else Regex("""(\[[^\]]*\]:?\s*)$""").find(q.trimEnd())?.value?.let { it.trimEnd() + " " }
+        ?: q.trimEnd().substringAfterLast(' ').takeIf { it.length <= 12 && (it.endsWith(":") || it.endsWith("?")) }?.let { "$it " } ?: "> "
+    /** The question line drawn under the output while it waits for an answer. */
+    fun pendingLine(): Line? = w().ask?.question?.takeIf { it.length > 24 }?.let { Line(it.trimEnd(), Tone.ACCENT) }
 
     override fun list() = wins.mapIndexed { i, x -> Windows.Info(i, x.name, x.stopped, i == cur, i == prev, if (x.ask != null) "(paused: ${x.ask!!.question.trim().take(28)})" else "") }
     override fun focus(index: Int): Boolean { if (index !in wins.indices) return false; if (index != cur) prev = cur; cur = index; w().stopped = false; changed(); return true }

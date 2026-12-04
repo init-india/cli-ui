@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.2
+- Questions such as `[y/N]` stay on the screen above the cursor, and what you type is visible while you type it (before, a long question pushed the typing area off the line)
+- TAB completes installed app names (`nif` → `niftysignals`) and, once Debian is installed, its programs (`wg` → `wget`)
+- `sudo <command>` runs the command (cli-ui's Linux already runs as root)
+
 ## 0.21.1
 - Typing works with keyboards such as Brahmi: the command line is no longer marked as a password field (that made them show *****); `look keyboard strict` brings the old behaviour back for keyboards that keep suggesting words
 - Setup opens permission dialogs from the main screen and reports ✓ / ✗ after each step, instead of waiting forever when Android does not open a screen

@@ -12,8 +12,8 @@ android {
         applicationId = "dev.cliui"
         minSdk = 29          // Android 10: roles (Home/SMS/Dialer), BiometricPrompt, scoped storage
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.21.1"
+        versionCode = 23
+        versionName = "0.21.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

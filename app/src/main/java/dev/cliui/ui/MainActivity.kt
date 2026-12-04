@@ -64,7 +64,7 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
     private lateinit var chips: LinearLayout
     private lateinit var tabs: LinearLayout
     private val adapter = LinesAdapter()
-    private val completion by lazy { Completion(app.registry, app.shell) }
+    private val completion by lazy { Completion(app.registry, app.shell) { app.firstWords() } }
     private var ctrl = false; private var alt = false; private var tmux = false
     private var histPos = -1
 
@@ -76,6 +76,7 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
         dev.cliui.sys.Perms.host = this
         setContentView(R.layout.activity_main)
         lines = findViewById(R.id.lines); input = findViewById(R.id.input); prompt = findViewById(R.id.prompt)
+        prompt.maxWidth = (resources.displayMetrics.widthPixels * 0.6).toInt()   // the typing area never gets squeezed out
         sysbar = findViewById(R.id.sysbar); chips = findViewById(R.id.chips); tabs = findViewById(R.id.tabs)
         lines.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         lines.adapter = adapter
@@ -257,7 +258,7 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
 
     // ---------- drawing ----------
     private fun refresh() {
-        adapter.submit(Hub.w().lines.toList()); lines.scrollToPosition((adapter.itemCount - 1).coerceAtLeast(0))
+        adapter.submit(Hub.w().lines.toList() + listOfNotNull(Hub.pendingLine())); lines.scrollToPosition((adapter.itemCount - 1).coerceAtLeast(0))
         prompt.text = Hub.prompt(app.store.cfg("user"), app.store.cfg("host"), app.fs.cwd.replace(app.fs.home, "~"))
         // Plain text with no suggestions. "Visible password" (an old trick to silence Gboard) makes keyboards such as
         // Brahmi show ***** — only `look keyboard strict` uses it. Real password type only while a PIN/password is asked.

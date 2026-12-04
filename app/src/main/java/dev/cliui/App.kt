@@ -57,7 +57,9 @@ class App : Application() {
         dev.cliui.daily.Daily.register(registry, this)
         linux.register(registry)
         // used by bash completion inside Debian: cliui __complete "<line>"
-        registry.add(dev.cliui.core.Simple("__complete", "completion helper for the Debian side") { a, c -> dev.cliui.core.Completion(registry, shell).complete(a.joinToString(" ")).forEach { c.out(it) }; 0 })
+        registry.add(dev.cliui.core.Simple("sudo", "run a command (cli-ui's Linux already runs as root — sudo just runs it)", "sudo <command…>") { a, c ->
+            if (a.isEmpty()) 1.also { c.err("usage: sudo <command>") } else c.exec(a.joinToString(" ") { dev.cliui.core.Lexer.quote(it) }) })
+        registry.add(dev.cliui.core.Simple("__complete", "completion helper for the Debian side") { a, c -> dev.cliui.core.Completion(registry, shell, { firstWords() }).complete(a.joinToString(" ")).forEach { c.out(it) }; 0 })
 
         // Anything not built in: an app name, a Debian command (runs in the Linux layer), or command-not-found.
         shell.notFound = { argv, ctx -> AppCommands.launchByName(this, argv, ctx) ?: linux.exec(argv, ctx) }
@@ -92,4 +94,15 @@ alias inbox='mail ls -u'
 # alias office='nav office &'
 """
     }
+
+    // ---------- TAB: installed apps and Debian programs ----------
+    @Volatile private var words: Pair<Long, List<String>> = 0L to emptyList()
+    /** App names as you type them (lowercase, no spaces: googlepay, niftysignals) and programs in Debian's bin folders; cached 30 s. */
+    fun firstWords(): List<String> {
+        words.takeIf { System.currentTimeMillis() - it.first < 30_000 }?.let { return it.second }
+        val apps = runCatching { dev.cliui.apps.AppsRepo.all(this).map { it.id }.filter { it.isNotEmpty() } }.getOrDefault(emptyList())
+        val bins = if (linux.installed()) listOf("usr/bin", "bin", "usr/sbin", "usr/local/bin").flatMap { java.io.File(fs.rootfs, it).list()?.toList().orEmpty() } else emptyList()
+        return (apps + bins).distinct().also { words = System.currentTimeMillis() to it }
+    }
+
 }
