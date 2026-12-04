@@ -12,8 +12,8 @@ android {
         applicationId = "dev.cliui"
         minSdk = 29          // Android 10: roles (Home/SMS/Dialer), BiometricPrompt, scoped storage
         targetSdk = 35
-        versionCode = 19
-        versionName = "0.19.0"
+        versionCode = 21
+        versionName = "0.21.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -46,11 +46,30 @@ android {
         }
     }
 
+    /*
+     * Signing: CI passes the key through environment variables (from the repository secrets KEYSTORE_BASE64 and
+     * KEYSTORE_PASSWORD). With a key, debug and release builds share one signature, so every new build installs as
+     * an update over the last one. Without a key, builds use a throw-away debug key. F-Droid signs with its own key.
+     */
+    val releaseKey = System.getenv("CLIUI_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKey != null) create("release") {
+            storeFile = releaseKey
+            storePassword = System.getenv("CLIUI_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("CLIUI_KEY_ALIAS") ?: "cliui"
+            keyPassword = System.getenv("CLIUI_KEY_PASSWORD") ?: System.getenv("CLIUI_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
+        debug {
+            if (releaseKey != null) signingConfig = signingConfigs.getByName("release")
+        }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Code shrinking stays off until release builds have been tested on devices (reflection in mail, Shizuku).
+            isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName(if (releaseKey != null) "release" else "debug")
         }
     }
 

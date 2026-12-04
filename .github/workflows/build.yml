@@ -28,6 +28,17 @@ jobs:
       - name: Native tools (proot, busybox)
         continue-on-error: true        # the app still builds and runs without them (no Linux layer)
         run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" ./scripts/build-native.sh
+      - name: Signing key (repository secrets, when set)
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "CLIUI_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "CLIUI_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          fi
       - name: Build both store flavours
         run: gradle :app:assembleFdroidDebug :app:assemblePlayDebug --no-daemon
       - uses: actions/upload-artifact@v4
