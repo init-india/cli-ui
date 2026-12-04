@@ -65,7 +65,8 @@ object Look {
         "purple" to "#9c27b0", "cyan" to "#00e5ff", "pink" to "#e91e63", "lime" to "#8bc34a")
     fun parse(c: String): Int = Color.parseColor(NAMED[c.lowercase()] ?: c)
 
-    val file: File get() = File(App.instance.fs.home, ".config/cli-ui/look.conf")
+    /** ~/.config/cli-ui/look.conf — the real folder behind ~ (fs.home is the path the shell shows, /home/user). */
+    val file: File get() = File(App.instance.fs.homeDir, ".config/cli-ui/look.conf")
     @Volatile private var values: Map<String, String> = THEMES.getValue("default")
     private var stamp = -1L
 
@@ -76,7 +77,11 @@ object Look {
     var typeface: Typeface = Typeface.MONOSPACE; var size = 13f
 
     /** Read the file (create it the first time, from the old settings), only if it changed. Returns true when something changed. */
-    @Synchronized fun load(s: Store = App.instance.store): Boolean {
+    @Synchronized fun load(s: Store = App.instance.store): Boolean = runCatching { loadFile(s) }.getOrElse {
+        // never let a bad or unreadable look.conf stop the app: fall back to the default look
+        android.util.Log.w("cli-ui", "look.conf", it); if (bg == 0) { values = THEMES.getValue("default"); bg = color("bg"); fg = color("fg"); accent = color("accent") }; false
+    }
+    private fun loadFile(s: Store): Boolean {
         val f = file
         if (!f.exists()) {
             val old = KEYS.keys.mapNotNull { k -> s.get("config", "look.$k")?.let { k to it } }.toMap()

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.2
+- Fixed: "cli-ui keeps stopping" — 0.22 looked for its settings file in the wrong folder and stopped when it could not create it. A broken or unreadable settings file can no longer stop the app; the default look is used instead
+- If cli-ui ever stops unexpectedly, the next start says so in one line, and `dmesg` shows the details (also in `~/.local/state/cli-ui/crash.log`)
+
 ## 0.22.1
 - Phone storage as Linux folders (F-Droid build): `~/storage/dcim`, `downloads`, `pictures`, `music`, `movies`, `documents`, `shared` — `ls`, `cp`, `mv`, `rm`, `wget -P` work on them, in cli-ui and in Debian. Setup asks for "All files access"; `storage` repairs the folders
 - Theme names: `default` (black, a colour per kind of information) and `green` (the earlier look); older settings move to the new default once

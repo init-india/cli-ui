@@ -33,6 +33,11 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching { crashLog().apply { parentFile?.mkdirs() }.appendText("--- ${java.time.LocalDateTime.now().withNano(0)}  cli-ui ${BuildConfig.VERSION_NAME}  Android ${android.os.Build.VERSION.RELEASE}  ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}  thread ${t.name}\n${e.stackTraceToString().lines().take(40).joinToString("\n")}\n") }
+            previous?.uncaughtException(t, e)
+        }
         instance = this
         store = Store(this)
         vault = Vault(store)
@@ -109,5 +114,9 @@ alias inbox='mail ls -u'
         val bins = if (linux.installed()) listOf("usr/bin", "bin", "usr/sbin", "usr/local/bin").flatMap { java.io.File(fs.rootfs, it).list()?.toList().orEmpty() } else emptyList()
         return (apps + bins).distinct().also { words = System.currentTimeMillis() to it }
     }
+
+
+    /** Where crashes are written: ~/.local/state/cli-ui/crash.log (cat it, or dmesg). */
+    fun crashLog() = java.io.File(filesDir, "linux/home/.local/state/cli-ui/crash.log")
 
 }

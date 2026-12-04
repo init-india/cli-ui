@@ -39,7 +39,11 @@ object AlertCommands {
                     .forEach { x -> c.out("${Alerts.time(x.time)} ${x.kind.name.lowercase().take(5).padEnd(5)} ${x.app}: ${x.title} ${x.text}", if (x.kind == Alerts.Kind.SECURITY) Tone.ERROR else Tone.NORMAL) }
                 0
             },
-            Simple("dmesg", "system events from the feed") { _, c -> c.exec("log -p sys") },
+            Simple("dmesg", "system events, and the last crash if cli-ui stopped") { _, c ->
+                c.exec("log -p sys")
+                dev.cliui.App.instance.crashLog().takeIf { it.exists() }?.readLines()?.let { l -> val last = l.indexOfLast { it.startsWith("--- ") }; if (last >= 0) { c.out("last crash:", dev.cliui.core.Tone.WARN); l.drop(last).take(12).forEach { c.out(it) } } }
+                0
+            },
             Simple("notify-send", "post a line to the home feed", "notify-send <text>") { a, _ -> Alerts.add(Alerts.Kind.SYSTEM, "you", a.filterNot { it.startsWith("-") }.joinToString(" "), ""); 0 },
             Simple("wa", "WhatsApp: chats from its notifications, reply, answer calls", "wa · wa <n|name> · [wa]> r <n> [text] · ans / rej for a ringing WhatsApp call\n  WhatsApp allows replies only through its own notification.", aliases = listOf("whatsapp"), window = "wa") { a, c ->
                 val chats = WhatsApp.chats()

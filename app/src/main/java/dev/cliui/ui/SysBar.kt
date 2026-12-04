@@ -53,7 +53,7 @@ object SysBar {
         val bars = "█".repeat(pct / 25) + "░".repeat(4 - pct / 25)
         val inUse = Privileged.sensorsInUse()
         val now = java.time.LocalDateTime.now()
-        val todo = runCatching { java.io.File(dev.cliui.App.instance.fs.home, "todo.txt").readLines().count { it.isNotBlank() && !it.startsWith("x ") } }.getOrDefault(0)
+        val todo = runCatching { java.io.File(dev.cliui.App.instance.fs.homeDir, "todo.txt").readLines().count { it.isNotBlank() && !it.startsWith("x ") } }.getOrDefault(0)
         return mapOf(
             "time" to runCatching { now.format(java.time.format.DateTimeFormatter.ofPattern(Look.get("time.format"), java.util.Locale.getDefault())) }.getOrDefault(now.toString()),
             "date" to now.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault())),

@@ -106,8 +106,11 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
         })
         handleIntent(intent)
         lifecycleScope.launch { while (true) {
-            if (Look.load()) { Look.apply(this@MainActivity); buildKeys(); adapter.notifyDataSetChanged(); refresh() }   // look.conf edited
-            sysbar.text = SysBar.render(this@MainActivity); delay(3000)
+            runCatching {
+                if (Look.load()) { Look.apply(this@MainActivity); buildKeys(); adapter.notifyDataSetChanged(); refresh() }   // look.conf edited
+                sysbar.text = SysBar.render(this@MainActivity)
+            }.onFailure { android.util.Log.w("cli-ui", "top bar", it) }
+            delay(3000)
         } }
         refresh()
     }
@@ -132,6 +135,10 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
             "┌─┐┬  ┬  ┬  ┌─┐┬ ┬┌┐┌┌─┐┬ ┬┌─┐┬─┐", "│  │  │  │  ├─┤│ │││││  ├─┤├┤ ├┬┘", "└─┘┴─┘┴  ┴─┘┴ ┴└─┘┘└┘└─┘┴ ┴└─┘┴└─",
         ).forEach { Hub.print(it, Tone.ACCENT) }
         Hub.print("cli-ui ${dev.cliui.BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE} · ${if (app.linux.installed()) "Debian 13 inside" else "type linux-install for Debian"}", Tone.OK)
+        app.crashLog().takeIf { it.exists() && it.lastModified().toString() != app.store.get("state", "crash.seen") }?.let { f ->
+            app.store.put("state", "crash.seen", f.lastModified().toString())
+            Hub.print("cli-ui stopped unexpectedly at ${java.time.Instant.ofEpochMilli(f.lastModified()).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withNano(0)} — details: dmesg", Tone.WARN)
+        }
         if (app.store.get("state", "setup_done") == null) input.post { run("setup") }
         else Setup.missing(app).takeIf { it > 0 }?.let { Hub.print("$it permission${if (it > 1) "s are" else " is"} off — setup", Tone.WARN) }
     }
