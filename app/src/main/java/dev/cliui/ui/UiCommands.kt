@@ -61,7 +61,7 @@ object UiCommands {
                 val f = a.firstOrNull { !it.startsWith("-") } ?: return@Simple 1.also { c.err("give a file name") }
                 if (Editor.open(app, app.fs.real(f), modal = false)) 0 else 1
             },
-            Simple("setup", "guided permissions: Home, Phone, SMS, notifications, helper") { _, c -> Setup.run(c, app) },
+            Simple("setup", "turn on everything cli-ui needs (asked automatically the first time)", "setup · setup -l (only list what is on/off)") { a, c -> Setup.run(c, app, a) },
         )
         // vim gets its own entry so `vim file` opens the modal editor
         r.add(Simple("vim", "modal editor: i a o insert · ESC normal · :w :q :wq :q! · dd yy p u · /search", "vim <file>", aliases = listOf("vi", "nvim")) { a, c ->

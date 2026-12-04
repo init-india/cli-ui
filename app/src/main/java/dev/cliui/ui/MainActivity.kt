@@ -115,6 +115,8 @@ class MainActivity : AppCompatActivity() {
         ).forEach { Hub.print(it, Tone.ACCENT) }
         Hub.print("cli-ui ${dev.cliui.BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE} · ${if (app.linux.installed()) "Debian 13 inside" else "type linux-install for Debian"}", Tone.OK)
         Hub.print("help · setup for permissions · jobs lists windows · man <cmd>", Tone.DIM)
+        if (app.store.get("state", "setup_done") == null) input.post { run("setup") }
+        else Setup.missing(app).takeIf { it > 0 }?.let { Hub.print("$it permission${if (it > 1) "s are" else " is"} off — setup", Tone.WARN) }
     }
 
     // ---------- running a line ----------
