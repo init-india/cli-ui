@@ -14,13 +14,12 @@ import java.io.File
 /**
  * How cli-ui looks, kept the Linux way: one plain text file, ~/.config/cli-ui/look.conf (key = value, # comments).
  * Change it with `look <key> <value>`, `look theme <name>`, or edit it: nano ~/.config/cli-ui/look.conf — it applies
- * within a few seconds. Themes: classic (green on dark), tui (black, a colour per kind of information, like T-UI),
- * amber, matrix, paper.
+ * within a few seconds. Themes: default (black, a colour for each kind of information, flat keys), green, amber, matrix, paper.
  */
 object Look {
     /** Every setting with its meaning — the file is written with these comments. */
     val KEYS = linkedMapOf(
-        "theme" to "classic · tui · amber · matrix · paper (look theme <name> resets the colours below)",
+        "theme" to "default · green · amber · matrix · paper (look theme <name> resets the colours below)",
         "bg" to "background colour (#rrggbb or black, navy, paper …)",
         "fg" to "normal text",
         "prompt" to "prompt, bash PS1 style: \\u user · \\h host · \\w folder · \\W last folder · \\t time · \\$ \$",
@@ -41,10 +40,10 @@ object Look {
 
     private val COMMON = mapOf("font" to "mono", "time.format" to "EEE d MMM HH:mm", "wallpaper" to "off", "chips" to "off", "keyboard" to "plain")
     val THEMES: Map<String, Map<String, String>> = mapOf(
-        "classic" to COMMON + mapOf("bg" to "#0b0f0c", "fg" to "#c8f7d0", "prompt" to "\\u@\\h:\\w\\$ ", "prompt.color" to "#33ff66", "input" to "#33ff66",
+        "green" to COMMON + mapOf("bg" to "#0b0f0c", "fg" to "#c8f7d0", "prompt" to "\\u@\\h:\\w\\$ ", "prompt.color" to "#33ff66", "input" to "#33ff66",
             "ok" to "#78e68c", "warn" to "#ffd34d", "error" to "#ff6363", "dim" to "#7f9c86", "accent" to "#33ff66", "size" to "13",
             "bar" to "batt net ram rom / sensors alerts call nav adb", "keys" to "buttons", "keys.color" to "#33ff66") + bar("#c8f7d0"),
-        "tui" to COMMON + mapOf("bg" to "#000000", "fg" to "#e6e6e6", "prompt" to "\\$ ", "prompt.color" to "#00e000", "input" to "#00e000",
+        "default" to COMMON + mapOf("bg" to "#000000", "fg" to "#e6e6e6", "prompt" to "\\$ ", "prompt.color" to "#00e000", "input" to "#00e000",
             "ok" to "#4caf50", "warn" to "#ff9800", "error" to "#f44336", "dim" to "#8a8a8a", "accent" to "#ff9800", "size" to "15",
             "bar" to "time / ram / batt / rom / net / alerts sensors call nav adb / unlocks todo", "keys" to "flat", "keys.color" to "#c62828",
             "bar.time" to "#2196f3", "bar.ram" to "#f44336", "bar.batt" to "#4caf50", "bar.rom" to "#9c27b0", "bar.net" to "#ffeb3b",
@@ -67,11 +66,11 @@ object Look {
     fun parse(c: String): Int = Color.parseColor(NAMED[c.lowercase()] ?: c)
 
     val file: File get() = File(App.instance.fs.home, ".config/cli-ui/look.conf")
-    @Volatile private var values: Map<String, String> = THEMES.getValue("classic")
+    @Volatile private var values: Map<String, String> = THEMES.getValue("default")
     private var stamp = -1L
 
-    fun get(k: String): String = values[k] ?: THEMES.getValue("classic")[k] ?: ""
-    fun color(k: String): Int = runCatching { parse(get(k)) }.getOrElse { parse(THEMES.getValue("classic")[k] ?: "#ffffff") }
+    fun get(k: String): String = values[k] ?: THEMES.getValue("default")[k] ?: ""
+    fun color(k: String): Int = runCatching { parse(get(k)) }.getOrElse { parse(THEMES.getValue("default")[k] ?: "#ffffff") }
 
     var bg = 0; var fg = 0; var accent = 0
     var typeface: Typeface = Typeface.MONOSPACE; var size = 13f
@@ -81,13 +80,17 @@ object Look {
         val f = file
         if (!f.exists()) {
             val old = KEYS.keys.mapNotNull { k -> s.get("config", "look.$k")?.let { k to it } }.toMap()
-            write(THEMES.getValue("classic") + old.filterKeys { it in setOf("bg", "fg", "accent", "font", "size", "wallpaper", "chips", "keyboard") })
+            write(THEMES.getValue("default") + ("theme" to "default") + old.filterKeys { it in setOf("wallpaper", "chips", "keyboard") })
+        }
+        if (s.get("state", "look.v") != "2") {   // v0.22 named the themes differently
+            s.put("state", "look.v", "2")
+            if (f.exists() && f.readText().contains(Regex("""(?m)^theme\s*=\s*classic"""))) write(THEMES.getValue("default") + ("theme" to "default"))
         }
         if (f.lastModified() == stamp) return false
         stamp = f.lastModified()
         val read = f.readLines().map { it.substringBefore(" #").trim() }.filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
             .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"") }
-        values = THEMES.getValue("classic") + (THEMES[read["theme"]] ?: emptyMap()) + read
+        values = THEMES.getValue("default") + (THEMES[read["theme"]] ?: emptyMap()) + read
         bg = color("bg"); fg = color("fg"); accent = color("accent"); size = get("size").toFloatOrNull()?.coerceIn(10f, 22f) ?: 13f
         typeface = when (get("font")) { "serif" -> Typeface.SERIF; "sans", "system" -> Typeface.SANS_SERIF; else -> Typeface.MONOSPACE }
         return true

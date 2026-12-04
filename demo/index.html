@@ -587,7 +587,7 @@ const HELP = [
   ['Notify', 'notifications (n) -next -prev -open -reply -clear -inc -exc -add_filter -color -add_format -format -alert -quiet -important -terminal -ls'],
   ['Apps', 'drawer (all apps) · qs · cal · todo · remind · weather · web · store · food · shop · cab · steps · rec · tr · places · trips'],
   ['Trips', 'nav plan · nav from <A> to <B> via <C> at|by HH:MM mode car|bike|walk|bus|metro|cab --no-toll --shortest'],
-  ['T-UI', 'apps -ls/-hide/-l · uninstall · music/play/next · rss · note · notif · reply · search -g/-yt · username · config · lock (double-tap) · tutorial · restart'],
+  ['More', 'apps -ls/-hide/-l · uninstall · music/play/next · rss · note · notif · reply · search -g/-yt · username · config · lock (double-tap) · tutorial · restart'],
   ['System', 'sys · theme <name> · alias · history · clear · whoami'],
   ['Anything', 'type a name, number, *USSD#, app or setting word — it opens the matching screen'],
 ];
@@ -1086,7 +1086,7 @@ async function numberMenu(q) {
 async function ussd(q) { const l = say(`running ${q} …`, 'd'); await sleep(900); upd(l, '<span class="a">' + E(q === '*#06#' ? 'IMEI 1: 35 209900 176148 1\nIMEI 2: 35 209900 176148 9' : 'Jio: Balance Rs 0.00 · Plan 2GB/day valid till 24-Dec-2026 · 1) Recharge 2) Offers') + '</span>'); }
 
 
-/* ---------------- T-UI inspired ---------------- */
+/* ---------------- more everyday commands ---------------- */
 const CFG = {header:true, wallpaper:true, doubletap:true, notes_in_header:true};
 let device = 'android';
 const notes = ['buy milk', 'call bank about card'];
@@ -2069,7 +2069,7 @@ C.nav = async a => {
 };
 MODE_TEXT.nav = async raw => { const p = placeOf(raw); if (!p) return say(`no place matches "${raw}"`, 'r'); navSt().to = p; showMenu(NAV_MENU); };
 
-/* ================= v0.7: notification feed + alerts (modelled on Re:T-UI's notifications module) ================= */
+/* ================= v0.7: notification feed + alerts ================= */
 let nid = 0;
 const NF = [];                               // active notifications
 const NCFG = {show: true, terminal: true, appDefault: true, inc: new Set(), exc: new Set(), filters: {}, colors: {WhatsApp: '#25d366', Gmail: '#ea4335', Messages: '#5ad7ff', Phone: '#ffd34d', Swiggy: '#fc8019', Calendar: '#a6ffb8', Bank: '#ff79c6'}, formats: {default: '%app · %title: %text'}, fmtOf: {}, alert: {Phone: 'ring', Messages: 'sound', WhatsApp: 'sound', Gmail: 'vibrate', Calendar: 'sound', Swiggy: 'silent'}, quiet: null, important: ['otp', 'urgent', 'emergency']};

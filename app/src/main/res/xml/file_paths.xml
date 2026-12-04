@@ -2,4 +2,5 @@
 <paths>
     <files-path name="home" path="linux/home/" />
     <cache-path name="share" path="share/" />
+    <external-path name="storage" path="." />
 </paths>

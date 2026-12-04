@@ -47,11 +47,11 @@ EVERYDAY JOBS
   install / remove      install vlc · uninstall vlc
   updates               update · upgrade apps · upgrade linux
   copy / paste / share  copy loc · paste · share loc to amit
-  files / photos        ls /sdcard/DCIM · xdg-open photo.jpg
+  files / photos        ls ~/storage/dcim/Camera · cp · mv · xdg-open photo.jpg
   web page              xdg-open https://… · w3m <url> (Linux tools)
   lock                  lock (or double-tap the screen)
   all settings          set -l · set <name> <value>
-  how cli-ui looks      look · look theme tui · look bar … · look edit
+  how cli-ui looks      look · look theme green · look bar … · look edit
 
 STILL NEED THE APP'S OWN SCREEN
   camera, UPI payment, cab or food ordering, video calls, videos, games:

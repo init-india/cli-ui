@@ -73,7 +73,7 @@ object SysBar {
     private fun gb(b: Long) = "%.1fG".format(b / 1e9)
 }
 
-/** Unlocks today (like T-UI): counted when the screen is unlocked while cli-ui runs. */
+/** Unlocks today: counted when the screen is unlocked while cli-ui runs. */
 object Unlocks {
     fun record() {
         val s = dev.cliui.App.instance.store; val day = java.time.LocalDate.now().toString()

@@ -171,7 +171,7 @@ class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
     }
 
     // ---------- keys ----------
-    /** Extra keys — look keys buttons (grey keys) · flat (coloured symbols, like T-UI) · off. */
+    /** Extra keys — look keys buttons (grey keys) · flat (coloured symbols) · off. */
     private fun buildKeys() {
         val r1 = listOf("ESC", "/", "-", "_", "↑", "~", "⏎"); val r2 = listOf("TAB", "CTRL", "ALT", "←", "↓", "→", "|")
         val style = Look.get("keys")

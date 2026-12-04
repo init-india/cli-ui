@@ -56,6 +56,9 @@ object Setup {
                 if (Perms.has(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
                 else Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             })
+            if (Flavor.LINUX_DOWNLOADS) add(Item("Phone storage as folders — ~/storage/dcim, downloads, music… for ls, cp, mv", { dev.cliui.linux.Storage.allowed() }, {
+                Perms.open(dev.cliui.linux.Storage.intent(app)); dev.cliui.linux.Storage.link(app)
+            }))
             if (Flavor.APK_INSTALLS) add(page("Install apps — pkg install / upgrade apps from F-Droid", { app.packageManager.canRequestPackageInstalls() }) { Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg) })
         }
     }

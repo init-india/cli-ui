@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.22.1
+- Phone storage as Linux folders (F-Droid build): `~/storage/dcim`, `downloads`, `pictures`, `music`, `movies`, `documents`, `shared` — `ls`, `cp`, `mv`, `rm`, `wget -P` work on them, in cli-ui and in Debian. Setup asks for "All files access"; `storage` repairs the folders
+- Theme names: `default` (black, a colour per kind of information) and `green` (the earlier look); older settings move to the new default once
+
 ## 0.22.0
 - Themes and full customisation, the Linux way: everything about the look lives in one plain file, `~/.config/cli-ui/look.conf`, changed with `look …` or any editor (`look edit`) and applied within seconds
-- `look theme tui`: black background, one colour per kind of information (time blue, RAM red, battery green, storage purple, network yellow, alerts orange), larger text, `$ ` prompt and flat coloured keys — in the spirit of T-UI. Also `classic`, `amber`, `matrix`, `paper`
+- New default look: black background, one colour per kind of information (time blue, RAM red, battery green, storage purple, network yellow, alerts orange), larger text, `$ ` prompt and flat coloured keys. Other themes: `green` (the earlier look), `amber`, `matrix`, `paper`
 - Top bar fields, order and colours are yours: `look bar "time / batt ram rom / net alerts"`, `look bar.ram red`; new fields: time, date, unlocks today, todo count
 - Prompt uses bash PS1 escapes (`look prompt '\w \$ '` or `export PS1='$ '`)
 - Extra keys: `look keys flat|buttons|off`

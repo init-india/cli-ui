@@ -55,6 +55,8 @@ class App : Application() {
         PkgCommand.register(registry, this)
         NavCommands.register(registry, this)
         dev.cliui.daily.Daily.register(registry, this)
+        dev.cliui.linux.Storage.register(registry, this)
+        runCatching { dev.cliui.linux.Storage.link(this) }
         linux.register(registry)
         // used by bash completion inside Debian: cliui __complete "<line>"
         registry.add(dev.cliui.core.Simple("sudo", "run a command (cli-ui's Linux already runs as root — sudo just runs it)", "sudo <command…>") { a, c ->

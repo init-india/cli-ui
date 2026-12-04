@@ -25,9 +25,9 @@ object UiCommands {
             },
             Simple("w", "list or switch windows (same as jobs / fg)", "w [n|name]") { a, c -> if (a.isEmpty()) c.exec("jobs") else c.exec("fg ${a[0]}") },
             Simple("home", "go to the home window") { _, _ -> Hub.focus(0); 0 },
-            Simple("look", "how cli-ui looks: themes, colours, top bar, prompt, keys — all in ~/.config/cli-ui/look.conf", """Usage: look · look theme <classic|tui|amber|matrix|paper> · look <key> <value> · look reset · look edit
+            Simple("look", "how cli-ui looks: themes, colours, top bar, prompt, keys — all in ~/.config/cli-ui/look.conf", """Usage: look · look theme <default|green|amber|matrix|paper> · look <key> <value> · look reset · look edit
   look                     every setting and its value
-  look theme tui           black, one colour per kind of information (like T-UI)
+  look theme green         the earlier green-on-dark look (look theme default goes back)
   look bar "time / batt ram rom / net alerts"     top bar fields; / = new line
   look bar.ram red         colour of one field (names or #rrggbb)
   look prompt '\u@\h:\w\$ '                      bash PS1 style (or: export PS1='$ ')
@@ -40,7 +40,7 @@ Bar fields: time date batt net ram rom sensors alerts call nav adb unlocks todo"
                 when {
                     k == null -> { Look.all().filterKeys { it in Look.KEYS }.toSortedMap(compareBy { Look.KEYS.keys.indexOf(it) }).forEach { (x, v) -> c.out("${x.padEnd(13)} $v") }; c.dim(Look.file.path.replace(app.fs.home, "~")); return@Simple 0 }
                     k == "edit" -> return@Simple c.exec("nano ~/.config/cli-ui/look.conf")
-                    k == "reset" -> { Look.theme(Look.get("theme").takeIf { it in Look.THEMES } ?: "classic") }
+                    k == "reset" -> { Look.theme(Look.get("theme").takeIf { it in Look.THEMES } ?: "default") }
                     k == "theme" -> { val t = a.getOrNull(1) ?: return@Simple 0.also { c.out(Look.get("theme")); c.dim("themes: ${Look.THEMES.keys.joinToString(" ")}") }
                         if (t !in Look.THEMES) return@Simple 1.also { c.err("look: no theme '$t' — ${Look.THEMES.keys.joinToString(" ")}") }; Look.theme(t) }
                     k !in Look.KEYS -> return@Simple 1.also { c.err("look: unknown setting '$k' — look shows them all") }
