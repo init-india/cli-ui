@@ -3386,7 +3386,7 @@ function renderSug() {
       if (W().mode === 'linux' && part) list = Object.keys(LX).concat(Object.keys(aliases)).filter(k => k.startsWith(part)).sort();
       else if (!part && W().mode === 'linux') list = ['ls -l', 'cd ..', 'pwd', 'nano ', 'cat ', 'apt install ', 'files', 'help', 'exit'];
       else if (!part && W().mode && W().mode !== 'home') { list = ['more', 'back', 'home']; if (W().mode === 'sms') list.push('del sms'); if (W().mode === 'gmail') list.push('gmail new', 'del gmail'); if (W().mode === 'contacts') list.push('contact add', 'del contact'); }
-      else if (!part) { list = []; const r = calls.find(c => c.st === 'ringing'); if (r) list.push(r.wa ? 'wa answer' : 'answer', r.wa ? 'wa decline' : 'reject'); if (calls.length) list.push('calls', 'hold', 'merge', 'hangup'); if (nav) list.push('nav status', 'nav stop'); list.push('home', 'qs', 'cal', 'mail', 'sms', 'wa', 'map', 'settings', 'help'); }
+      else if (!part) { list = []; const r = calls.find(c => c.st === 'ringing'); if (r) list.push(r.wa ? 'wa answer' : 'answer', r.wa ? 'wa decline' : 'reject'); if (calls.length) list.push('calls', 'hold', 'merge', 'hangup'); if (nav) list.push('nav status', 'nav stop'); list = []; }
     } else {
       const cmd = t[0], sub = t[1];
       const names = findC(part).map(c => first(c.n).toLowerCase());
