@@ -64,9 +64,9 @@
             android:layout_weight="1"
             android:background="@null"
             android:fontFamily="monospace"
-            android:imeOptions="actionSend|flagNoExtractUi|flagNoFullscreen"
+            android:imeOptions="actionSend|flagNoExtractUi|flagNoFullscreen|flagNoPersonalizedLearning"
             android:importantForAutofill="no"
-            android:inputType="text|textNoSuggestions|textVisiblePassword"
+            android:inputType="text|textNoSuggestions"
             android:singleLine="true"
             android:textSize="13sp" />
     </LinearLayout>

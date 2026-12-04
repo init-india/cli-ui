@@ -44,7 +44,18 @@ import kotlinx.coroutines.withContext
  * The only screen. Fixed system bar on top, the current window in the middle, window tabs, the prompt,
  * and two always-visible rows of keys: ESC / - _ ↑ ~ ⏎  and  TAB CTRL ALT ← ↓ → |
  */
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), dev.cliui.sys.Perms.Host {
+    // Permission dialogs and Android settings screens open from here and report back to Perms (setup, commands).
+    private val permLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        val blocked = r.filter { (k, ok) -> !ok && !shouldShowRequestPermissionRationale(k) }.keys.toList()
+        dev.cliui.sys.Perms.done(dev.cliui.sys.Perms.Result(r.isNotEmpty() && r.values.all { it }, blocked))
+    }
+    private val screenLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
+        dev.cliui.sys.Perms.done(dev.cliui.sys.Perms.Result(it.resultCode == RESULT_OK))
+    }
+    override fun requestPerms(p: Array<String>) = permLauncher.launch(p)
+    override fun openScreen(i: android.content.Intent) = screenLauncher.launch(i)
+
     private val app get() = App.instance
     private lateinit var lines: RecyclerView
     private lateinit var input: EditText
@@ -58,8 +69,11 @@ class MainActivity : AppCompatActivity() {
     private var histPos = -1
 
     @SuppressLint("ClickableViewAccessibility")
+    override fun onDestroy() { if (dev.cliui.sys.Perms.host === this) dev.cliui.sys.Perms.host = null; super.onDestroy() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        dev.cliui.sys.Perms.host = this
         setContentView(R.layout.activity_main)
         lines = findViewById(R.id.lines); input = findViewById(R.id.input); prompt = findViewById(R.id.prompt)
         sysbar = findViewById(R.id.sysbar); chips = findViewById(R.id.chips); tabs = findViewById(R.id.tabs)
@@ -245,7 +259,14 @@ class MainActivity : AppCompatActivity() {
     private fun refresh() {
         adapter.submit(Hub.w().lines.toList()); lines.scrollToPosition((adapter.itemCount - 1).coerceAtLeast(0))
         prompt.text = Hub.prompt(app.store.cfg("user"), app.store.cfg("host"), app.fs.cwd.replace(app.fs.home, "~"))
-        input.inputType = if (Hub.w().ask?.secret == true) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        // Plain text with no suggestions. "Visible password" (an old trick to silence Gboard) makes keyboards such as
+        // Brahmi show ***** — only `look keyboard strict` uses it. Real password type only while a PIN/password is asked.
+        val type = android.text.InputType.TYPE_CLASS_TEXT or when {
+            Hub.w().ask?.secret == true -> android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            app.store.cfg("look.keyboard") == "strict" -> android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            else -> android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        if (input.inputType != type) input.inputType = type   // setting it restarts the keyboard, so only on change
         tabs.removeAllViews()
         Hub.wins.forEachIndexed { i, w -> tabs.addView(Button(this).apply { text = "${i + 1}:${w.name}${if (w.stopped) "⏸" else ""}"; isAllCaps = false; textSize = 11f; minHeight = 0; minimumHeight = 0
             alpha = if (i == Hub.cur) 1f else .6f; setOnClickListener { Hub.focus(i) } }) }

@@ -30,6 +30,12 @@ object Setup {
         fun page(label: String, done: () -> Boolean, i: () -> Intent) = Item(label, done, { Perms.open(i()) })
         val pkg = Uri.parse("package:${app.packageName}")
         return buildList {
+            if (Perms.sideloaded()) add(Item("Allow restricted settings — needed for SMS, calls and notifications, because cli-ui was installed from a file, not a store",
+                { Perms.restrictedAllowed() ?: true }, {
+                    // Android only shows "Allow restricted settings" after a blocked attempt, so try the SMS app role first.
+                    Perms.open(rm.createRequestRoleIntent(RoleManager.ROLE_SMS))
+                    Perms.open(Perms.appDetails())
+                }))
             add(role(RoleManager.ROLE_HOME, "Home screen — cli-ui opens when you press Home"))
             add(role(RoleManager.ROLE_DIALER, "Phone app — calls ring in cli-ui: ans, rej, hold, merge"))
             add(role(RoleManager.ROLE_SMS, "SMS app — read, send and delete SMS"))
@@ -73,10 +79,15 @@ object Setup {
         val todo = l.filterNot { it.done() }
         if ("-l" in args) return 0
         if (todo.isEmpty()) { c.ok("Everything is on."); helper(c, first); if (first) c.out("Type help to see how cli-ui works and the command for each everyday job.", Tone.ACCENT); return 0 }
-        when (c.ask("${todo.size} to turn on. [Y] all now · [o] one by one · [n] later: ", listOf("y", "o", "n")).trim().lowercase()) {
+        when (c.ask("${todo.size} to turn on. [Y] all now · [o] one by one · [n] later: ", listOf("y", "o", "n")).trim().lowercase().take(1)) {
             "n" -> { if (first) c.out("Type help to see how cli-ui works.", Tone.ACCENT); return 0 }
-            "o" -> for (it in todo) { val v = c.ask("  ${it.label} — [Y/n/q] ", listOf("y", "n", "q")).trim().lowercase(); if (v == "q") break; if (v != "n") it.grant() }
-            else -> for (it in todo) { c.out("→ ${it.label}", Tone.ACCENT); it.grant() }
+            "o" -> for (it in todo) { val v = c.ask("  ${it.label} — [Y/n/q] ", listOf("y", "n", "q")).trim().lowercase(); if (v == "q") break; if (v != "n") { if (it.label.startsWith("Allow restricted")) restrictedHelp(c); it.grant(); if (it.done()) c.ok("  ✓ on") else c.out("  ✗ still off", Tone.WARN) } }
+            else -> for (it in todo) {
+                c.out("→ ${it.label}", Tone.ACCENT)
+                if (it.label.startsWith("Allow restricted")) restrictedHelp(c)
+                it.grant()
+                if (it.done()) c.ok("  ✓ on") else c.out("  ✗ still off", Tone.WARN)
+            }
         }
         c.out(""); list(c, l)
         val left = l.count { !it.done() }
@@ -86,6 +97,13 @@ object Setup {
         if (Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco")) c.out("Xiaomi/POCO: also allow Autostart for cli-ui (Settings › Apps › cli-ui › Autostart), or calls may not ring here.", Tone.WARN)
         if (Build.MANUFACTURER.lowercase() in setOf("oppo", "oneplus", "realme", "vivo")) c.out("${Build.MANUFACTURER}: also allow cli-ui to run in the background (Settings › Battery › cli-ui), or calls may not ring here.", Tone.WARN)
         return 0
+    }
+
+    private fun restrictedHelp(c: Ctx) {
+        c.out("  Android protects SMS, calls and notifications for apps installed from a file.")
+        c.out("  1. A box may say the setting is restricted — tap OK.")
+        c.out("  2. cli-ui's App info opens: tap ⋮ (top right) › Allow restricted settings, confirm with fingerprint or PIN.")
+        c.out("  3. Press Back to continue.")
     }
 
     /** The helper needs Wireless debugging pairing — never part of "all", only offered. */

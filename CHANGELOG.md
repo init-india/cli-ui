@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.1
+- Typing works with keyboards such as Brahmi: the command line is no longer marked as a password field (that made them show *****); `look keyboard strict` brings the old behaviour back for keyboards that keep suggesting words
+- Setup opens permission dialogs from the main screen and reports ✓ / ✗ after each step, instead of waiting forever when Android does not open a screen
+- Phones on Android 13+ with cli-ui installed from a downloaded file: setup first walks through ⋮ › Allow restricted settings, which Android requires before SMS, calls, notification access and device admin can be allowed
+
 ## 0.21.0
 - First open runs `setup` by itself and asks for every permission in one pass (Android gives none at install time); if Android stops asking, cli-ui opens its permission page
 - `help` is the manual: how cli-ui works, the command for each everyday job, and what still needs an app's own screen; `help all` lists every command by group

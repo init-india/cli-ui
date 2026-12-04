@@ -13,6 +13,9 @@ import androidx.core.content.ContextCompat
 import dev.cliui.App
 import dev.cliui.core.Ctx
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Runtime permissions and Android settings screens, awaited from commands.
@@ -22,6 +25,27 @@ import kotlinx.coroutines.CompletableDeferred
 object Perms {
     data class Result(val granted: Boolean, val blocked: List<String> = emptyList())
     private var waiting: CompletableDeferred<Result>? = null
+
+    /** The main screen, which opens dialogs and settings screens for us (set while it exists). */
+    interface Host { fun requestPerms(p: Array<String>); fun openScreen(i: Intent) }
+    @Volatile var host: Host? = null
+
+    /**
+     * Android 13+ "restricted settings": an APK installed from a browser or file manager (not from a store or
+     * F-Droid) can't get SMS, call log, Phone/SMS app, notification access, device admin or usage access until
+     * the user taps ⋮ › Allow restricted settings in App info. Android 15 added SMS and the Phone/SMS roles.
+     */
+    fun sideloaded(): Boolean = Build.VERSION.SDK_INT >= 33 && runCatching {
+        App.instance.packageManager.getInstallSourceInfo(App.instance.packageName).packageSource.let {
+            it == android.content.pm.PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE || it == android.content.pm.PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE
+        }
+    }.getOrDefault(false)
+    /** null = can't tell. */
+    fun restrictedAllowed(): Boolean? = runCatching {
+        App.instance.getSystemService(android.app.AppOpsManager::class.java)
+            .unsafeCheckOpNoThrow("android:access_restricted_settings", android.os.Process.myUid(), App.instance.packageName) == android.app.AppOpsManager.MODE_ALLOWED
+    }.getOrNull()
+    fun restricted(): Boolean = sideloaded() && restrictedAllowed() != true
 
     /** Everything cli-ui uses, asked together in setup (Android shows one dialog per group). */
     val RUNTIME: List<Pair<String, List<String>>> get() = buildList {
@@ -40,18 +64,24 @@ object Perms {
     /** Show Android's permission dialogs. blocked = permissions Android will no longer ask for ("Don't allow" twice). */
     suspend fun request(vararg p: String): Result {
         if (has(*p)) return Result(true)
-        return launch(Intent(App.instance, PermissionActivity::class.java).putExtra("p", p))
+        return launch({ it.requestPerms(arrayOf(*p)) }, Intent(App.instance, PermissionActivity::class.java).putExtra("p", p))
     }
 
     /** Open an Android screen (role request, settings page) and wait until the user comes back. */
-    suspend fun open(i: Intent): Result = launch(Intent(App.instance, PermissionActivity::class.java).putExtra("i", i))
+    suspend fun open(i: Intent): Result = launch({ it.openScreen(i) }, Intent(App.instance, PermissionActivity::class.java).putExtra("i", i))
 
     fun appDetails() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${App.instance.packageName}"))
 
-    private suspend fun launch(i: Intent): Result {
+    private suspend fun launch(viaHost: (Host) -> Unit, fallback: Intent): Result {
         waiting?.complete(Result(false))
         val d = CompletableDeferred<Result>(); waiting = d
-        App.instance.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val ok = withContext(Dispatchers.Main) {
+            runCatching { host?.let(viaHost) ?: App.instance.startActivity(fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
+        if (!ok) { done(Result(false)); return Result(false) }
+        if (host == null) {   // the fallback activity: give up if Android never opened it
+            withTimeoutOrNull(5_000) { while (!PermissionActivity.started) kotlinx.coroutines.delay(100) } ?: return Result(false).also { done(it) }
+        }
         return d.await()
     }
 
@@ -71,8 +101,10 @@ object Perms {
 
 /** Invisible activity: shows Android's permission dialog, or opens a settings screen, and reports back when it closes. */
 class PermissionActivity : ComponentActivity() {
+    companion object { @Volatile var started = false }
+    override fun onDestroy() { started = false; super.onDestroy() }
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
+        super.onCreate(b); started = true
         val p = intent.getStringArrayExtra("p")
         @Suppress("DEPRECATION") val target = intent.getParcelableExtra<Intent>("i")
         when {
